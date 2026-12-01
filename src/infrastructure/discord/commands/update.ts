@@ -1,6 +1,3 @@
-/**
- * `/update` — fuerza un ciclo inmediato sin esperar al intervalo.
- */
 import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 
 import { formatClock, formatMilliseconds } from "../../../domain/services/format.ts";

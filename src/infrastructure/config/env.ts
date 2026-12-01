@@ -1,15 +1,3 @@
-/**
- * Configuracion del `.env`: secretos y valores simples.
- *
- * Regla del proyecto: ningun canal, rol, intervalo, ruta ni binario hardcodeado
- * en el codigo. Todo se valida al arrancar: si una variable falta o no parsea,
- * el proceso aborta diciendo cual, y las variables que se declaran funcionan de
- * verdad (el bug del bot antiguo era que `BOT_UPDATE_INTERVAL` no cambiaba
- * nada).
- *
- * El inventario (listas con estructura) vive aparte, en el adaptador
- * `inventory.ts`.
- */
 import { readFileSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 
@@ -37,11 +25,8 @@ export const ACTIVITY_TYPE_NAMES: readonly ActivityTypeName[] = [
 
 export interface ActivityConfig {
   type: ActivityTypeName;
-  /** Nombre de la actividad (`name` del objeto de presencia). */
   name: string;
-  /** Con `Custom` se muestra como estado personalizado del bot. */
   state: string | null;
-  /** Solo se valida con `Streaming`, y solo Twitch/YouTube. */
   url: string | null;
 }
 
@@ -49,7 +34,6 @@ export interface AppConfig {
   discordToken: string;
   botDisplayName: string;
   activity: ActivityConfig;
-  /** Canales donde se publica el estado. Al menos uno. */
   statusChannelIds: string[];
   alertChannelId: string | null;
   guildId: string | null;
@@ -62,7 +46,6 @@ export interface AppConfig {
   logLevel: string;
   sudoPath: string;
   fail2banClientPath: string;
-  /** Helper NOPASSWD de desbaneo (`CARCEL IP` por stdin). */
   fail2banUnbanHelperPath: string;
 }
 
@@ -110,7 +93,6 @@ function intEnv(
   return value;
 }
 
-/** Un id de Discord es un copo de nieve: 17 a 20 digitos. */
 function snowflakeEnv(
   env: Record<string, string | undefined>,
   key: string,
@@ -134,10 +116,6 @@ function snowflakeEnv(
   return raw;
 }
 
-/**
- * Igual que `snowflakeEnv`, pero acepta una lista separada por comas. Se admite
- * tambien la clave singular antigua para no romper un `.env` ya escrito.
- */
 function snowflakeListEnv(
   env: Record<string, string | undefined>,
   key: string,
@@ -162,12 +140,6 @@ function snowflakeListEnv(
   return [...new Set(ids)];
 }
 
-/**
- * Lista de nombres de rol separados por comas. Los corchetes son parte del
- * nombre en este servidor (`[ServerManager]`), asi que NO se quitan: quitarlos
- * hacia que la comprobacion de permisos no coincidiese con ningun rol real. Se
- * admite el prefijo `@` de Discord por comodidad al copiar.
- */
 export function parseRequiredRoles(raw: string | undefined): string[] {
   if (!raw || raw.trim() === "") return [];
   const roles = raw
@@ -183,7 +155,6 @@ function parseActivityType(raw: string | undefined): ActivityTypeName {
   return found ?? fail(`BOT_ACTIVITY_TYPE debe ser uno de: ${ACTIVITY_TYPE_NAMES.join(", ")}`);
 }
 
-/** Valida el entorno ya fusionado (fichero + proceso). */
 export function parseAppConfig(env: Record<string, string | undefined>): AppConfig {
   return {
     discordToken: requiredEnv(env, "DISCORD_TOKEN"),
@@ -214,7 +185,6 @@ export function parseAppConfig(env: Record<string, string | undefined>): AppConf
   };
 }
 
-/** Lee el `.env` (si existe) sin mutar `process.env`. */
 export function parseEnvFile(path: string): Record<string, string> {
   try {
     return dotenv.parse(readFileSync(path, "utf8"));
@@ -226,18 +196,11 @@ export function parseEnvFile(path: string): Record<string, string> {
 }
 
 export interface LoadAppConfigOptions {
-  /** Variables del proceso. Por defecto, `process.env`. */
   env?: Record<string, string | undefined>;
-  /** Directorio base para resolver rutas relativas. Por defecto, el cwd. */
   cwd?: string;
-  /** Ruta del `.env`. Por defecto, `<cwd>/.env`. */
   envFile?: string;
 }
 
-/**
- * Carga el `.env` y valida el entorno. Las variables del proceso tienen
- * prioridad sobre el fichero. Las rutas relativas se devuelven absolutas.
- */
 export function loadAppConfig(options: LoadAppConfigOptions = {}): AppConfig {
   const cwd = options.cwd ?? process.cwd();
   const envFile = absolute(cwd, options.envFile ?? ".env");

@@ -39,18 +39,12 @@ function fakeApi(overrides: Partial<SystemInformationApi> = {}): SystemInformati
   };
 }
 
-/**
- * Lector de GPU de mentira: el sistema no se toca. Respeta el patron nulo, que
- * es como el inventario dice "no midas la GPU".
- */
 function fakeGpu(value: number | null) {
   return { read: (pattern: string | null) => (pattern === null ? null : value) };
 }
 
 describe("collectSystemMetrics", () => {
   it("calcula el disco como used / size", async () => {
-    // size 1000 y used 360 dan 36 %; el campo `use` de systeminformation (que
-    // mide used / (used + available)) daria 40 %.
     const metrics = await collectSystemMetrics({ mounts: ["/"], api: fakeApi() });
     const disk = metrics.disks[0];
     expect(disk?.mount).toBe("/");
@@ -190,7 +184,7 @@ describe("readGpuBusyPercent", () => {
 
   it("el lector por defecto lee de verdad el fichero de esta maquina", () => {
     const value = createGpuUsageReader().read("/sys/class/drm/card*/device/gpu_busy_percent");
-    if (value === null) return; // maquina sin gpu_busy_percent: no es un fallo
+    if (value === null) return;
     expect(value).toBeGreaterThanOrEqual(0);
     expect(value).toBeLessThanOrEqual(100);
   });
@@ -202,9 +196,6 @@ describe.runIf(process.platform === "linux")("collectSystemMetrics en esta maqui
     const port = createSystemMetricsPort({ mounts: [mount] });
     const metrics = await port.collect();
 
-    // `df --output=size,used` da las mismas dos magnitudes que se usan en el
-    // calculo. (La columna Uso% de `df -h` divide por used + available, asi que
-    // no es comparable con esta metrica.)
     const output = execFileSync("df", ["--output=size,used", "-k", mount], { encoding: "utf8" });
     const row = output.trim().split("\n")[1]?.trim().split(/\s+/) ?? [];
     const sizeKb = Number(row[0]);

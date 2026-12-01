@@ -49,11 +49,9 @@ describe("AlertChecker", () => {
     expect(first[0]).toMatchObject({ key: "temperature:CPU", severity: "critical" });
     expect(first[0]?.detail).toContain("95.0 °C");
 
-    // Diez minutos despues sigue dentro del cooldown.
     now += 10 * 60_000;
     expect(alerts.check(hot)).toEqual([]);
 
-    // A los 31 minutos vuelve a avisar.
     now += 21 * 60_000;
     expect(alerts.check(hot)).toHaveLength(1);
   });
@@ -70,7 +68,6 @@ describe("AlertChecker", () => {
     expect(critical).toHaveLength(1);
     expect(critical[0]?.severity).toBe("critical");
 
-    // Pero el aviso de 80 C no se repite.
     expect(alerts.check(snapshot({ temperatures: [temperature(80)] }))).toEqual([]);
   });
 
@@ -79,8 +76,6 @@ describe("AlertChecker", () => {
       settings: { ...SETTINGS, cooldownMinutes: 0 },
     });
 
-    // 80 C es critico para un NVMe con crit 79, pero solo aviso para una GPU
-    // con warn 80 y crit 91: los umbrales salen del inventario, sensor a sensor.
     const nvme = alerts.check(
       snapshot({
         temperatures: [

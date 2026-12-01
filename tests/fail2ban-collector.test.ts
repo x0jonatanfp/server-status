@@ -52,10 +52,6 @@ function jailOutput(name: string, banned: number): string {
   ].join("\n");
 }
 
-/**
- * Exec de mentira. El estado va por `sudo -n <fail2ban-client> status ...`; el
- * desbaneo, por `sudo -n <f2b-unban>` SIN argumentos, con `CARCEL IP` en stdin.
- */
 function fakeExec(
   overrides: { overview?: string; failJail?: string } = {},
 ): { exec: ExecFileFn; calls: string[][]; unbans: string[] } {
@@ -64,7 +60,6 @@ function fakeExec(
 
   const exec: ExecFileFn = async (_file, args, options) => {
     calls.push(args);
-    // El helper de desbaneo: la orden viaja por stdin.
     if (args[1] === "/usr/local/bin/f2b-unban") {
       const order = options.input?.trim() ?? "";
       unbans.push(order);
@@ -116,7 +111,6 @@ describe("estado de fail2ban", () => {
 
     expect(status.available).toBe(true);
     expect(status.jails.find((jail) => jail.name === "sshd")?.banned).toBeNull();
-    // 43 menos los 6 de sshd.
     expect(status.totalBanned).toBe(37);
   });
 
@@ -168,7 +162,6 @@ describe("desbaneo", () => {
     expect(result.ip).toBe("203.0.113.7");
     expect(result.jails.every((jail) => jail.ok)).toBe(true);
     expect(result.jails).toHaveLength(9);
-    // Ni un `set <carcel> unbanip`: esa orden no esta en sudoers.
     expect(calls.some((args) => args.includes("set"))).toBe(false);
     expect(calls[1]).toEqual(["-n", "/usr/local/bin/f2b-unban"]);
     expect(unbans).toHaveLength(9);
@@ -220,15 +213,11 @@ describe.runIf(process.platform === "linux")("fail2ban en esta maquina", () => {
     const status = await createFail2banClient().status();
 
     if (!status.available) {
-      // Maquina sin fail2ban (o sin la regla NOPASSWD para consultarlo): el
-      // colector lo dice en `error` y no inventa carceles.
       expect(status.error).not.toBeNull();
       expect(status.jails).toEqual([]);
       return;
     }
 
-    // Las carceles dependen del equipo: cada maquina tiene las suyas. Aqui solo
-    // se comprueba que la lectura real es coherente, nunca una lista fija.
     expect(status.error).toBeNull();
     for (const jail of status.jails) {
       expect(jail.name).not.toBe("");

@@ -1,11 +1,3 @@
-/**
- * Caso de uso: recolectar la foto completa del sistema.
- *
- * Los puertos se lanzan en paralelo: el ciclo completo tarda lo que el mas
- * lento (las webs, con su timeout) y no la suma de todos. Ninguno de ellos
- * lanza: cada fuente degrada a `null` o a lista vacia, de forma que una caida
- * puntual se refleja en el mensaje en vez de tumbar la actualizacion.
- */
 import type { StatusSnapshot } from "../domain/entities/status-snapshot.ts";
 import type { BotStatusPort } from "../domain/ports/bot-status.ts";
 import type { Fail2banPort } from "../domain/ports/fail2ban.ts";

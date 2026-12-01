@@ -12,7 +12,6 @@ afterAll(() => {
   for (const dir of tmpDirs) rmSync(dir, { recursive: true, force: true });
 });
 
-/** Espera a que el transporte a fichero haya volcado la linea. */
 async function waitForContent(path: string, timeoutMs = 2000): Promise<string> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -30,7 +29,6 @@ describe("createLogger", () => {
 
     const logger = createLogger({ logFile, level: "info" });
     logger.info("hola desde el test");
-    // El transporte a fichero escribe de forma asincrona.
     const content = await waitForContent(logFile);
     logger.close();
 

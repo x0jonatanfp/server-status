@@ -1,11 +1,3 @@
-/**
- * Validadores de configuracion.
- *
- * Los comparten el adaptador del `.env` y el del inventario. Todos fallan con
- * `ConfigError` y un mensaje que dice que clave esta mal, para que un typo no
- * pase silencioso como en el bot antiguo (que tenia variables de entorno que no
- * hacian nada).
- */
 
 export class ConfigError extends Error {
   constructor(message: string) {

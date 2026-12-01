@@ -1,11 +1,3 @@
-/**
- * Adaptador del cliente de Discord: lo unico que habla con discord.js.
- *
- * Incluye la presencia del bot, el registro de comandos por guild, la
- * traduccion de una interaccion al puerto que usan los comandos y el apagado
- * limpio. El resto del proyecto no sabe que existe Discord, y por eso se puede
- * probar sin conexion de gateway.
- */
 import {
   ActivityType,
   Client,
@@ -27,7 +19,6 @@ import { commandPayloads, findCommand, type CommandContext } from "./commands/in
 import type { CommandInteraction, CommandReply } from "./commands/types.ts";
 import { toComponents } from "./status-view.ts";
 
-/** Tiempo maximo de apagado antes de rendirse (el plan pide menos de 5 s). */
 export const SHUTDOWN_TIMEOUT_MS = 5000;
 
 const ACTIVITY_TYPES: Record<ActivityTypeName, ActivityType> = {
@@ -39,11 +30,6 @@ const ACTIVITY_TYPES: Record<ActivityTypeName, ActivityType> = {
   Competing: ActivityType.Competing,
 };
 
-/**
- * Presencia del bot. Con `Custom`, `state` se muestra como estado personalizado
- * (es lo que permite el API de bots: un enlace libre en `url` solo se acepta con
- * `Streaming`, y solo de Twitch o YouTube).
- */
 export function buildActivity(config: ActivityConfig): ActivityOptions {
   const activity: ActivityOptions = {
     name: config.name,
@@ -55,15 +41,9 @@ export function buildActivity(config: ActivityConfig): ActivityOptions {
 }
 
 export function createDiscordClient(): Client {
-  // GatewayIntentBits.Guilds es lo unico que necesita un bot de 6 comandos.
   return new Client({ intents: [GatewayIntentBits.Guilds] });
 }
 
-/**
- * Adaptador del puerto de estado del bot: latencia del gateway y uptime del
- * proceso. La latencia es `-1` antes de la primera conexion, asi que se
- * normaliza a `null`.
- */
 export function createBotStatusPort(client: Client): BotStatusPort {
   return {
     status(): BotStatus {
@@ -75,7 +55,6 @@ export function createBotStatusPort(client: Client): BotStatusPort {
   };
 }
 
-/** Convierte la interaccion de discord.js en el puerto que usan los comandos. */
 export function toCommandInteraction(
   interaction: ChatInputCommandInteraction,
 ): CommandInteraction {
@@ -94,7 +73,6 @@ export function toCommandInteraction(
       const member = interaction.member;
       if (!member) return [];
       if (Array.isArray(member.roles)) {
-        // Miembro sin cachear: solo llegan los ids.
         return member.roles
           .map((roleId) => interaction.guild?.roles.cache.get(roleId)?.name ?? "")
           .filter((name) => name !== "");
@@ -102,8 +80,6 @@ export function toCommandInteraction(
       return [...member.roles.cache.values()].map((role) => role.name);
     },
     async reply(reply: CommandReply) {
-      // El flag Ephemeral solo vale en respuestas de interaccion, no en un
-      // mensaje normal; por eso el payload se tipa como InteractionReplyOptions.
       const ephemeral = reply.ephemeral === false ? 0 : MessageFlags.Ephemeral;
 
       let payload: InteractionReplyOptions;
@@ -113,7 +89,6 @@ export function toCommandInteraction(
             ? { content: reply.content ?? "" }
             : { content: reply.content ?? "", flags: ephemeral };
       } else {
-        // Los flags se suman: si no, el efimero borraria el de Components V2.
         const { components, flags } = toComponents(reply.view);
         payload = { components, flags: flags | ephemeral };
       }
@@ -129,7 +104,6 @@ export function toCommandInteraction(
   };
 }
 
-/** Borra el mensaje pasado `afterMs`; sin valor no hace nada. */
 function scheduleDelete(remove: () => Promise<unknown>, afterMs: number | undefined): void {
   if (afterMs === undefined) return;
   const timer = setTimeout(() => {
@@ -137,7 +111,7 @@ function scheduleDelete(remove: () => Promise<unknown>, afterMs: number | undefi
       try {
         await remove();
       } catch {
-        // Ya no existe (o Discord no deja): no hay nada que hacer.
+        return;
       }
     })();
   }, afterMs);
@@ -170,16 +144,11 @@ export async function handleInteraction(
       if (interaction.replied || interaction.deferred) await interaction.followUp(payload);
       else await interaction.reply(payload);
     } catch {
-      // Si tampoco se puede responder, no hay nada mas que hacer.
+      return;
     }
   }
 }
 
-/**
- * Registro de comandos. Se sincroniza por guild tras arrancar para que los
- * comandos aparezcan al momento; sin `GUILD_ID` cae a global, que puede tardar
- * hasta una hora en propagarse.
- */
 export async function registerCommands(
   client: Client<true>,
   guildId: string | null,
@@ -197,7 +166,6 @@ export async function registerCommands(
   );
 }
 
-// --- Apagado ----------------------------------------------------------------
 
 export interface ShutdownOptions {
   stopLoop: () => Promise<void>;
@@ -207,11 +175,6 @@ export interface ShutdownOptions {
   exit?: (code: number) => void;
 }
 
-/**
- * Apagado limpio: para el bucle, cierra el cliente y sale. Si algo se atasca,
- * no espera mas de `timeoutMs` y sale con error en lugar de quedarse colgado.
- * Repetir la senal no vuelve a apagar nada.
- */
 export function createShutdown(options: ShutdownOptions): (signal: string) => Promise<void> {
   let started = false;
 
@@ -254,17 +217,6 @@ export function createShutdown(options: ShutdownOptions): (signal: string) => Pr
   };
 }
 
-/**
- * Engancha la presencia del bot al ciclo de vida del gateway y devuelve el
- * refresco para reenviarla desde fuera.
- *
- * Un estado personalizado se pierde a lo largo de las horas: cuando la sesion
- * del gateway se rehace (reanudacion o re-identificacion), Discord limpia la
- * presencia y el bot se queda sin el emoji ni el nombre del estado hasta el
- * siguiente arranque. Por eso se reenvia en cada shard listo y en cada
- * reanudacion, y el bucle del estado la repite en cada ciclo (por si Discord la
- * limpia por su cuenta). Es un solo camino de envio, sin temporizador propio.
- */
 export function attachPresence(
   client: Client,
   activity: ActivityOptions,
@@ -290,18 +242,8 @@ export function attachPresence(
   return refresh;
 }
 
-/** Tiempo maximo entre un login correcto y `ClientReady` antes de rendirse. */
 export const READY_TIMEOUT_MS = 60_000;
 
-/**
- * Conecta el cliente y fija los comandos al estar listo. La presencia va aparte,
- * con `attachPresence`: tiene que reenviarse al reconectar, no solo al arrancar.
- *
- * Si el login falla, o si tras el login el cliente no llega a `ClientReady` en
- * `readyTimeoutMs`, el cliente de discord.js se destruye y el proceso sale con
- * 1. Sin esto el `Client` sigue reintentando por dentro, mantiene vivo el event
- * loop y systemd ve un servicio "activo" que en realidad esta caido.
- */
 export async function connect(options: {
   client: Client;
   config: AppConfig;

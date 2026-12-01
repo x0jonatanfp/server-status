@@ -36,7 +36,6 @@ const MINIMAL_INVENTORY = [
   "    units: [nginx, fail2ban]",
 ].join("\n");
 
-/** Carga una configuracion de prueba aislada de `process.env`. */
 function load(
   files: { env?: string; inventory?: string | null },
   env: Record<string, string> = {},
@@ -260,7 +259,6 @@ describe("loadAppConfig + loadInventory", () => {
 
     expect(inventory.resources.cpu).toEqual({ label: "cpu", icon: "🧠", temperature: "CPU" });
     expect(inventory.resources.gpu.busyPercentPath).toBeNull();
-    // Una fila sin `temperature` no queda sin fila: solo sin temperatura.
     expect(inventory.resources.memory).toEqual({ label: "RAM", icon: "💾", temperature: null });
     expect(inventory.resources.disks).toEqual([
       { label: "ssd", icon: "📀", temperature: "SSD", mount: "/mnt/ssd" },
@@ -294,8 +292,6 @@ describe("loadAppConfig + loadInventory", () => {
 
 describe("plantillas versionadas", () => {
   it(".env.example e inventory.yaml.example son coherentes con el parser", () => {
-    // Si el ejemplo lleva una clave que el parser rechaza, este test falla: es
-    // la garantia de que la plantilla documenta variables que funcionan.
     const app = loadAppConfig({
       cwd: process.cwd(),
       envFile: ".env.example",
@@ -316,7 +312,6 @@ describe("plantillas versionadas", () => {
     expect(inventory.temperatures.some((sensor) => sensor.source === "smartctl")).toBe(true);
     expect(inventory.display.progressBarBlocks).toBe(10);
     expect(inventory.resources.disks.length).toBeGreaterThan(0);
-    // Cada fila enlaza un sensor que existe de verdad (lo valida el parser).
     expect(inventory.resources.cpu.temperature).not.toBeNull();
     expect(inventory.resources.disks.some((disk) => disk.temperature !== null)).toBe(true);
   });

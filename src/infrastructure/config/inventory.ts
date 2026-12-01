@@ -1,17 +1,5 @@
-/**
- * Inventario: que se monitoriza.
- *
- * Es un adaptador de configuracion, no una entidad: `js-yaml` y el esquema del
- * fichero viven aqui, y lo que sale es el `Inventory` del dominio, con nombres
- * en camelCase y validado clave a clave.
- *
- * YAML porque `mail-relay` ya usa `js-yaml` en este stack, y separado del `.env`
- * porque son listas con estructura, no secretos. Un inventario invalido aborta
- * el arranque diciendo que clave falla.
- */
 import { readFileSync } from "node:fs";
 
-// js-yaml 5 solo publica exports con nombre: no tiene export por defecto.
 import { load as loadYaml } from "js-yaml";
 
 import type {
@@ -39,7 +27,6 @@ import {
   fail,
 } from "./validation.ts";
 
-/** Claves del inventario admitidas. Cualquier otra aborta el arranque. */
 const KNOWN_TOP_LEVEL_KEYS = [
   "websites",
   "services",
@@ -57,10 +44,6 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   colors: { ok: "#00FF41", warning: "#FFAA00", critical: "#FF0040", info: "#A159FF" },
 };
 
-/**
- * Filas de recursos por defecto: sin `resources` el mensaje sigue mostrando
- * CPU, GPU, RAM y el volumen raiz, solo que sin enlazar ningun sensor.
- */
 function defaultResources(): ResourceSettings {
   return {
     cpu: { label: "CPU", icon: "🧠", temperature: null },
@@ -174,7 +157,6 @@ function parseTemperatures(value: unknown): TemperatureSensor[] {
 function parseResourceRow(
   object: Record<string, unknown>,
   path: string,
-  /** Claves propias de la fila (el mount de un disco, el fichero de la GPU). */
   extraKeys: readonly string[] = [],
 ): ResourceRowSettings {
   expectKnownKeys(object, ["label", "icon", "temperature", ...extraKeys], path);
@@ -209,7 +191,6 @@ function parseDisks(value: unknown, path: string): DiskResourceSettings[] {
   });
 }
 
-/** Las filas de recursos del mensaje (etiqueta, emoji y sensores enlazados). */
 function parseResources(value: unknown): ResourceSettings {
   const defaults = defaultResources();
   if (value === undefined) return defaults;
@@ -336,11 +317,6 @@ function parseAlerts(value: unknown): AlertSettings {
   return { cooldownMinutes, thresholds };
 }
 
-/**
- * Comprueba que cada sensor enlazado en `resources` existe de verdad en
- * `temperatures`: un nombre mal escrito dejaria la fila sin temperatura sin que
- * nadie se enterase.
- */
 function validateTemperatureLinks(inventory: Inventory, source: string): void {
   const names = new Set(inventory.temperatures.map((sensor) => sensor.name));
   const links: Array<[string, string | null]> = [
@@ -360,7 +336,6 @@ function validateTemperatureLinks(inventory: Inventory, source: string): void {
   }
 }
 
-/** Valida el contenido ya parseado del inventario. */
 export function parseInventory(raw: unknown, source = "inventory.yaml"): Inventory {
   const object = expectObject(raw, source);
   expectKnownKeys(object, KNOWN_TOP_LEVEL_KEYS, source);
@@ -380,7 +355,6 @@ export function parseInventory(raw: unknown, source = "inventory.yaml"): Invento
   return inventory;
 }
 
-/** Lee y valida `inventory.yaml`. */
 export function loadInventory(path: string): Inventory {
   let content: string;
   try {

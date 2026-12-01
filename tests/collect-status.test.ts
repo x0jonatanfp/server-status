@@ -10,7 +10,6 @@ import { createSystemMetricsPort } from "../src/infrastructure/metrics/system-in
 import { createTemperaturePort } from "../src/infrastructure/metrics/temperatures.ts";
 import { createServiceStatusPort } from "../src/infrastructure/systemd/service-status.ts";
 
-/** Un snapshot de mentira por cada puerto: nada del sistema entra aqui. */
 function fakePorts(): CollectStatusPorts {
   const metrics: MetricsPort = {
     collect: async () => ({
@@ -99,7 +98,6 @@ describe("collectStatus", () => {
 
     await collectStatus(ports);
 
-    // Los cuatro entran antes de que el primero salga: van en paralelo.
     expect(order.slice(0, 4).sort()).toEqual([
       "fail2ban:entra",
       "metrics:entra",
@@ -109,7 +107,6 @@ describe("collectStatus", () => {
   });
 });
 
-/** Integracion: los adaptadores reales detras de los puertos, en esta maquina. */
 describe.runIf(process.platform === "linux")("collectStatus con los adaptadores reales", () => {
   it("una unidad inexistente se reporta unknown y no rompe el snapshot", async () => {
     const snapshot = await collectStatus({

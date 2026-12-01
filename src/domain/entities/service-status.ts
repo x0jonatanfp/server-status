@@ -1,6 +1,3 @@
-/**
- * Estado de una unidad systemd.
- */
 export type ServiceState =
   | "active"
   | "activating"

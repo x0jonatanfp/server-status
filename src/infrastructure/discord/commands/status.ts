@@ -1,9 +1,3 @@
-/**
- * `/status` — estado completo del sistema.
- *
- * Responde solo a quien lo invoca (salvo que se pida `publico`), para no llenar
- * el canal de mensajes de estado duplicados.
- */
 import { SlashCommandBuilder } from "discord.js";
 
 import { ensureRole } from "./access.ts";

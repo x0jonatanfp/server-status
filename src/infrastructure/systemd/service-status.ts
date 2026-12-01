@@ -1,16 +1,3 @@
-/**
- * Estado de las unidades systemd del inventario.
- *
- * Se pregunta una sola vez por todas las unidades
- * (`systemctl show -p Id,LoadState,ActiveState,SubState`) en lugar de lanzar dos
- * procesos por unidad: con 23 unidades eran 46 procesos cada ciclo.
- *
- * `is-active` no distingue una unidad inexistente de una parada (ambas salen
- * como `inactive`), asi que el estado se saca de `LoadState` + `ActiveState`:
- * `LoadState=not-found` se reporta como `unknown`.
- *
- * Todo esto funciona sin sudo: consultar el estado no necesita privilegios.
- */
 import type { ServiceGroup } from "../../domain/entities/inventory.ts";
 import type { ServiceGroupStatus, ServiceState } from "../../domain/entities/service-status.ts";
 import type { ServiceStatusPort } from "../../domain/ports/services.ts";
@@ -60,7 +47,6 @@ interface UnitInfo {
   activeState: string;
 }
 
-/** Recolecta el estado agrupado, en el orden del inventario. */
 async function collectServices(
   groups: ServiceGroup[],
   setup: SystemctlSetup,
@@ -96,7 +82,6 @@ async function showUnits(
   }
 
   const result = new Map<string, UnitInfo>();
-  // `systemctl show` separa cada unidad con una linea en blanco.
   for (const block of stdout.split(/\n\s*\n/)) {
     const fields = new Map<string, string>();
     for (const line of block.split("\n")) {
@@ -110,7 +95,6 @@ async function showUnits(
       loadState: fields.get("LoadState") ?? "",
       activeState: fields.get("ActiveState") ?? "",
     };
-    // El id lleva sufijo de tipo (`.service`), el inventario no.
     result.set(id, info);
     result.set(id.replace(/\.\w+$/, ""), info);
   }

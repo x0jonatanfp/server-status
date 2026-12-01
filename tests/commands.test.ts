@@ -55,7 +55,6 @@ function logger() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 }
 
-/** Interaccion de mentira: solo guarda lo que el comando responde. */
 class FakeInteraction implements CommandInteraction {
   readonly replies: CommandReply[] = [];
   readonly channelId = CHANNEL;
@@ -368,7 +367,6 @@ describe("/help-unban", () => {
     expect(text).toContain("/unban <ip>");
     expect(text).toContain("ServerManager");
     expect(replies[0]?.view?.level).toBe("ok");
-    // Morado del inventario y visible para todos (no efimero).
     expect(replies[0]?.view?.accentColor).toBe(0xa159ff);
     expect(replies[0]?.ephemeral).toBe(false);
   });

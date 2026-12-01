@@ -41,7 +41,6 @@ function view(): StatusView {
   return { blocks: ["🟢 SERVER STATUS"], level: "ok", accentColor: 0x00ff41 };
 }
 
-/** Canal de mentira: guarda los mensajes y falla al editar los que no existen. */
 function fakeChannel(messages = new Map<string, StatusView>()): {
   channel: StatusChannel;
   messages: Map<string, StatusView>;
@@ -157,7 +156,6 @@ describe("createShutdown", () => {
 describe("connect", () => {
   const config = { discordToken: "token-de-prueba" } as unknown as AppConfig;
 
-  /** Cliente de mentira: login configurable y sin red. */
   function fakeClient(login: () => Promise<string>, ready = false) {
     const handlers = new Map<string, (arg?: unknown) => void>();
     const destroy = vi.fn();
@@ -294,7 +292,6 @@ describe("attachPresence", () => {
     state: "🔗 example.com",
   };
 
-  /** Cliente de mentira: guarda los manejadores y espia setPresence. */
   function fakeClient(ready = true) {
     const handlers = new Map<string, () => void>();
     const setPresence = vi.fn();
@@ -468,7 +465,6 @@ describe("formatAlerts y su notificador", () => {
 
     await expect(notifier.notify(alerts)).resolves.toBeUndefined();
 
-    // Critica como error y aviso como warn, con el detalle del umbral.
     expect(log.error).toHaveBeenCalledWith(expect.stringContaining("GPU caliente"));
     expect(log.error).toHaveBeenCalledWith(expect.stringContaining("95.0 °C"));
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("CPU fuera de rango"));

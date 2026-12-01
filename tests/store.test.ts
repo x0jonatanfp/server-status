@@ -35,7 +35,6 @@ describe("JsonStateStore", () => {
     const first = new JsonStateStore({ path, logger: logger() });
     await first.setMessageId("111111111111111111", "111111111111111111", new Date(1000));
 
-    // Otra instancia, como si el servicio se hubiera reiniciado.
     const second = new JsonStateStore({ path, logger: logger() });
     expect(await second.getMessageId("111111111111111111")).toBe("111111111111111111");
     expect(await second.getChannelState("111111111111111111")).toEqual({
@@ -77,7 +76,6 @@ describe("JsonStateStore", () => {
     const restarted = new JsonStateStore({ path, logger: logger() });
     expect(await restarted.getStatusChannelId()).toBe("111111111111111111");
 
-    // Un estado escrito antes de existir ese campo sigue valiendo.
     writeFileSync(path, JSON.stringify({ version: 1, channels: {} }));
     const withoutField = new JsonStateStore({ path, logger: logger() });
     expect(await withoutField.getStatusChannelId()).toBeNull();

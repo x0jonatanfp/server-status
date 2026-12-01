@@ -1,14 +1,9 @@
-/**
- * Estado de fail2ban y resultado de un desbaneo.
- */
 export interface Fail2banJailStatus {
   name: string;
-  /** `null` si no se pudo consultar esa carcel. */
   banned: number | null;
 }
 
 export interface Fail2banStatus {
-  /** `false` si el cliente no responde (servicio caido o sin permisos). */
   available: boolean;
   totalBanned: number;
   jails: Fail2banJailStatus[];

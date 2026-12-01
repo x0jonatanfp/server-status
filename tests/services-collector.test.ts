@@ -4,7 +4,6 @@ import type { ServiceGroup } from "../src/domain/entities/inventory.ts";
 import type { ExecFileFn } from "../src/infrastructure/exec.ts";
 import { createServiceStatusPort } from "../src/infrastructure/systemd/service-status.ts";
 
-/** Salida real de `systemctl show -p Id,LoadState,ActiveState,SubState`. */
 const SYSTEMCTL_OUTPUT = [
   "Id=nginx.service",
   "LoadState=loaded",

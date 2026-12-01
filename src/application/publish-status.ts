@@ -1,17 +1,3 @@
-/**
- * Caso de uso: publicar el estado, y el bucle que lo repite.
- *
- * Un ciclo recolecta el snapshot, lo renderiza, lo publica (editando el mensaje
- * existente) y persiste el id resultante. El intervalo sale siempre de la
- * configuracion (`UPDATE_INTERVAL`), no de una constante: el bug del bot antiguo
- * era justamente que `BOT_UPDATE_INTERVAL` no cambiaba nada.
- *
- * Dos garantias pensadas para Discord:
- * - los ciclos no se solapan: si uno sigue en marcha, el siguiente reutiliza su
- *   resultado en lugar de lanzar una segunda edicion sobre el mismo mensaje.
- * - un fallo de recoleccion o de publicacion se registra y se devuelve en el
- *   resultado; no para el bucle ni tumba el proceso.
- */
 import type { Alert } from "../domain/entities/alert.ts";
 import type { StatusSnapshot } from "../domain/entities/status-snapshot.ts";
 import type { AlertNotifierPort } from "../domain/ports/alerts.ts";
@@ -36,18 +22,14 @@ export interface RunResult {
 
 export interface StatusLoopDeps {
   updateIntervalSeconds: number;
-  /** Canales donde publicar. El mensaje de cada uno se edita por separado. */
   channelIds: string[];
   collect: () => Promise<StatusSnapshot>;
   renderer: StatusRendererPort;
   publisher: StatusPublisherPort;
   store: StateStorePort;
   logger: LoggerPort;
-  /** Si se indica, cada ciclo evalua las alertas por umbral. */
   alertChecker?: AlertChecker;
-  /** Envio de las alertas que pasan el cooldown. Sin esto no se envia nada. */
   notifier?: AlertNotifierPort;
-  /** Se llama al terminar cada ciclo (exito o error). */
   onRun?: (result: RunResult) => void;
 }
 
@@ -69,22 +51,15 @@ export class StatusLoop {
     return this.currentChannelIds;
   }
 
-  /** Primer canal, para mostrarlo en `/botstatus`. */
   get channelId(): string {
     return this.currentChannelIds[0] ?? "";
   }
 
-  /**
-   * `/set_channel`: deja ese canal como el unico destino. Es lo que espera quien
-   * lo usa desde un guild concreto; para publicar en varios, la lista va en
-   * `STATUS_CHANNEL_IDS`.
-   */
   setChannel(channelId: string): void {
     this.currentChannelIds = [channelId];
     this.deps.logger.info(`canal de publicacion cambiado a ${channelId}`);
   }
 
-  /** Arranca el bucle: un ciclo inmediato y luego uno por intervalo. */
   start(): void {
     if (!this.stopped) return;
     this.stopped = false;
@@ -98,7 +73,6 @@ export class StatusLoop {
     );
   }
 
-  /** Para el bucle y espera al ciclo en curso. */
   async stop(): Promise<void> {
     this.stopped = true;
     if (this.timer) {
@@ -123,11 +97,6 @@ export class StatusLoop {
     return this.current !== null;
   }
 
-  /**
-   * Ejecuta un ciclo. Si ya hay uno en marcha devuelve su promesa en lugar de
-   * lanzar otro: dos ediciones simultaneas sobre el mismo mensaje solo generan
-   * errores de Discord y mensajes duplicados.
-   */
   async runOnce(reason: RunReason): Promise<RunResult> {
     if (this.current) return this.current;
     const execution = this.execute(reason);
@@ -156,7 +125,6 @@ export class StatusLoop {
       const view = this.deps.renderer.render(snapshot);
       result.level = view.level;
 
-      // Un canal caido no puede impedir que se publique en los demas.
       const failures: string[] = [];
       for (const channelId of this.currentChannelIds) {
         try {
@@ -190,10 +158,6 @@ export class StatusLoop {
     return result;
   }
 
-  /**
-   * Evalua y envia alertas. Un fallo al enviarlas se registra pero no cambia el
-   * resultado del ciclo: el mensaje de estado ya se ha publicado.
-   */
   private async dispatchAlerts(snapshot: StatusSnapshot): Promise<void> {
     const { alertChecker, notifier } = this.deps;
     if (!alertChecker || !notifier) return;

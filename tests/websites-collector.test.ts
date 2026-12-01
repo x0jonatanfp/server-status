@@ -11,7 +11,6 @@ const WEBSITES = [
   { url: "https://tres.example", label: "tres" },
 ];
 
-/** Respuesta minima: el adaptador solo mira el estado y cancela el cuerpo. */
 function jsonResponse(status: number): Response {
   return new Response(status === 204 ? null : "cuerpo", { status });
 }
@@ -28,7 +27,6 @@ describe("probeWebsites", () => {
   it("marca como caida un 5xx, sin lanzar", async () => {
     const statuses = await probeWebsites([WEBSITES[0]!], async () => jsonResponse(503), 1000);
 
-    // Hubo respuesta, asi que se mide la latencia aunque el estado sea caida.
     expect(statuses[0]).toMatchObject({ up: false, statusCode: 503 });
     expect(statuses[0]?.latencyMs).toBeGreaterThanOrEqual(0);
     expect(statuses[0]?.error).toBeNull();
@@ -41,7 +39,6 @@ describe("probeWebsites", () => {
 
   it("reporta un timeout como caida, con el error, sin lanzar", async () => {
     const fetchFn: typeof fetch = async (_input, init) => {
-      // Simula lo que hace AbortSignal.timeout al agotarse el plazo.
       return await new Promise((_resolve, reject) => {
         init?.signal?.addEventListener("abort", () => {
           reject(Object.assign(new Error("This operation was aborted"), { name: "TimeoutError" }));

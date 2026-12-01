@@ -1,15 +1,3 @@
-/**
- * Persistencia del estado en JSON: que mensaje tiene cada canal.
- *
- * Se guarda el id del mensaje para poder **editarlo** en el siguiente ciclo en
- * vez de borrar y reenviar (el bot antiguo creaba un mensaje nuevo cada 5
- * minutos y con el se perdian reacciones e hilos). Guardar el id es tambien lo
- * que hace que un reinicio del servicio no deje un mensaje huerfano.
- *
- * La escritura es atomica (fichero temporal + rename) para que un corte a mitad
- * no deje el JSON a medias: un estado corrupto se descarta y se empieza de cero,
- * nunca impide arrancar.
- */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
@@ -20,11 +8,6 @@ export const STATE_VERSION = 1;
 
 export interface BotState {
   version: number;
-  /**
-   * Canal elegido con `/set_channel`. Si es `null` se usa el del `.env`.
-   * Se persiste para que la eleccion sobreviva a un reinicio (el bot antiguo
-   * escribia su configuracion en un fichero que nadie volvia a leer).
-   */
   statusChannelId: string | null;
   channels: Record<string, ChannelState>;
 }
@@ -45,7 +28,6 @@ export class JsonStateStore implements StateStorePort {
     this.logger = options.logger;
   }
 
-  /** Lee el estado del disco. Si falta o esta corrupto, empieza vacio. */
   async load(): Promise<BotState> {
     try {
       this.state = parseState(await readFile(this.path, "utf8"));
@@ -62,7 +44,6 @@ export class JsonStateStore implements StateStorePort {
     return this.state;
   }
 
-  /** Estado en memoria (carga el fichero la primera vez que se pide). */
   async snapshot(): Promise<BotState> {
     if (!this.loaded) await this.load();
     return this.state;
@@ -87,7 +68,6 @@ export class JsonStateStore implements StateStorePort {
     return (await this.getChannelState(channelId))?.messageId ?? null;
   }
 
-  /** Fija el id del mensaje vigente de un canal y lo persiste. */
   async setMessageId(
     channelId: string,
     messageId: string | null,
@@ -98,7 +78,6 @@ export class JsonStateStore implements StateStorePort {
     await this.save();
   }
 
-  /** Escribe el estado en disco de forma atomica. */
   async save(): Promise<void> {
     await mkdir(dirname(this.path), { recursive: true });
     const temporary = `${this.path}.tmp`;
@@ -111,7 +90,6 @@ function emptyState(): BotState {
   return { version: STATE_VERSION, statusChannelId: null, channels: {} };
 }
 
-/** Valida el JSON guardado; cualquier cosa rara se trata como estado vacio. */
 export function parseState(raw: string): BotState {
   const parsed: unknown = JSON.parse(raw);
   if (typeof parsed !== "object" || parsed === null) throw new Error("el estado no es un objeto");
@@ -125,7 +103,6 @@ export function parseState(raw: string): BotState {
   if (typeof channels !== "object" || channels === null) throw new Error("el estado no tiene canales");
 
   const state = emptyState();
-  // Campo anadido despues: un estado antiguo sin el sigue siendo valido.
   state.statusChannelId = typeof statusChannelId === "string" ? statusChannelId : null;
 
   for (const [channelId, value] of Object.entries(channels as Record<string, unknown>)) {

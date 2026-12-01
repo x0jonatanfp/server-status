@@ -1,13 +1,3 @@
-/**
- * Lectura de temperaturas por `/sys/class/hwmon`.
- *
- * Es la interfaz estable del kernel y no necesita privilegios: cubre CPU, GPU,
- * NVMe y placa base. `systeminformation` no sirve como fuente porque en esta
- * maquina no expone la temperatura de la GPU AMD.
- *
- * El sistema de ficheros va detras de `HwmonFileSystem`, asi que los tests
- * inyectan un doble en lugar de montar un arbol de fixtures.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -15,7 +5,6 @@ import type { TemperatureSensor } from "../../domain/entities/inventory.ts";
 
 export const DEFAULT_HWMON_ROOT = "/sys/class/hwmon";
 
-/** Lo minimo que se necesita del sistema de ficheros. */
 export interface HwmonFileSystem {
   listDir(path: string): string[];
   readFile(path: string): string;
@@ -27,10 +16,6 @@ export const nodeHwmonFileSystem: HwmonFileSystem = {
 };
 
 export interface HwmonTemperatureReader {
-  /**
-   * Lee los sensores indicados y devuelve un valor por sensor, en el mismo
-   * orden. `null` si el chip, la etiqueta o el fichero no existen.
-   */
   read(sensors: TemperatureSensor[]): Array<number | null>;
 }
 
@@ -47,8 +32,6 @@ export function createHwmonTemperatureReader(
 
   return {
     read(sensors) {
-      // Los chips se listan una sola vez por ciclo aunque el inventario tenga
-      // varios sensores del mismo chip (p. ej. dos sensores de placa).
       const chips = listHwmonChips(root, fileSystem);
       return sensors.map((sensor) => readSensor(chips, sensor, fileSystem));
     },
@@ -60,7 +43,6 @@ interface HwmonChip {
   dir: string;
 }
 
-/** Mapea nombre de chip -> directorio de hwmon. */
 function listHwmonChips(root: string, fileSystem: HwmonFileSystem): HwmonChip[] {
   let entries: string[];
   try {
@@ -76,13 +58,12 @@ function listHwmonChips(root: string, fileSystem: HwmonFileSystem): HwmonChip[] 
     try {
       chips.push({ chip: fileSystem.readFile(join(dir, "name")).trim(), dir });
     } catch {
-      // Un hwmon sin `name` no se puede identificar: se ignora.
+      continue;
     }
   }
   return chips;
 }
 
-/** Devuelve la temperatura en grados, sin filtrar (el rango lo aplica el dominio). */
 function readSensor(
   chips: HwmonChip[],
   sensor: TemperatureSensor,
@@ -98,7 +79,6 @@ function readSensor(
   if (index === null) return null;
 
   const raw = readNumber(join(chip.dir, `temp${index}_input`), fileSystem);
-  // hwmon publica miligrados.
   return raw === null ? null : raw / 1000;
 }
 
@@ -116,7 +96,7 @@ function findLabelIndex(dir: string, label: string, fileSystem: HwmonFileSystem)
     try {
       if (fileSystem.readFile(join(dir, entry)).trim() === label) return Number(match[1]);
     } catch {
-      // Etiqueta ilegible: se prueba con la siguiente.
+      continue;
     }
   }
   return null;

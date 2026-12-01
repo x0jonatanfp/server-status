@@ -1,18 +1,8 @@
-/**
- * Formateo de valores para mostrarlos.
- *
- * Es logica pura y la usan tanto el render como los comandos de alerta, asi que
- * vive en el dominio: no depende de Discord ni del sistema.
- *
- * Los numeros se redondean una sola vez (nada de `18.400000000000002 %`) y los
- * huecos se rellenan con `N/A` cuando la fuente no ha podido leer el dato.
- */
 
 export const NOT_AVAILABLE = "N/A";
 
 const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
 
-/** Bytes en la unidad mas legible, con un decimal a partir de GB. */
 export function formatBytes(bytes: number | null): string {
   if (bytes === null || !Number.isFinite(bytes) || bytes < 0) return NOT_AVAILABLE;
   let value = bytes;
@@ -40,7 +30,6 @@ export function formatMilliseconds(value: number | null): string {
   return `${Math.round(value)} ms`;
 }
 
-/** Uptime en `4d 12h 07m`, o `12h 07m` si no llega al dia. */
 export function formatUptime(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return NOT_AVAILABLE;
   const total = Math.floor(seconds);
@@ -51,12 +40,10 @@ export function formatUptime(seconds: number | null): string {
   return days > 0 ? `${days}d ${clock}` : clock;
 }
 
-/** Hora local en `HH:MM:SS`. */
 export function formatClock(date: Date): string {
   return formatShortClock(date) + `:${pad(date.getSeconds())}`;
 }
 
-/** Hora local en `HH:MM`, sin segundos (el pie del mensaje). */
 export function formatShortClock(date: Date): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
@@ -65,13 +52,11 @@ function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-/** Antiguedad de algo: `hace 12 s`, `hace 01h 05m`. */
 export function formatAgo(seconds: number): string {
   const total = Math.max(0, seconds);
   return total < 60 ? `hace ${Math.round(total)} s` : `hace ${formatUptime(total)}`;
 }
 
-/** Intervalo entre actualizaciones, en la unidad que mejor se lea. */
 export function formatInterval(seconds: number): string {
   if (seconds < 60) return `${seconds} s`;
   const minutes = seconds / 60;
@@ -79,13 +64,6 @@ export function formatInterval(seconds: number): string {
   return `${minutes.toFixed(1)} min`;
 }
 
-/**
- * Barra de progreso de cuadrados, con el numero de bloques del inventario.
- *
- * Regla: un consumo mayor que 0 pinta al menos un bloque, y 0 % (o un dato que
- * no se ha podido leer) se queda entero en blanco. Si no, un 2 % en una barra
- * de 10 bloques saldria vacio y pareceria que no hay consumo.
- */
 export function progressBar(
   percent: number | null,
   blocks: number,
@@ -98,25 +76,9 @@ export function progressBar(
   return filled.repeat(used) + empty.repeat(blocks - used);
 }
 
-/**
- * Bloque lleno y bloque vacio de las barras.
- *
- * Son emoji (cuadrados) y por eso las columnas de una fila de recursos no
- * cuadran al pixel: dentro del mensaje la fuente es proporcional y el ancho de
- * un emoji depende del cliente. Se acepta a cambio de que la barra se vea como
- * el mock cerrado con el Dueno; donde si importa el ancho (las listas que se
- * empaquetan) se mide con `displayWidth`, que cuenta cada emoji como 2 columnas.
- */
 export const FILLED_BLOCK = "🟪";
 export const EMPTY_BLOCK = "⬜";
 
-/**
- * Ancho de un texto en columnas, que es lo que importa al alinear.
- *
- * El ASCII ocupa una columna, pero los emoji (✅, ❌, ⚠️, ❔, 🟪, ⬜) ocupan
- * dos. Los selectores de variacion y los ZWJ no ocupan nada. Asi el empaquetado
- * de las listas no se pasa del ancho por contar un emoji como un solo caracter.
- */
 export function displayWidth(text: string): number {
   let width = 0;
   for (const char of text) {
@@ -127,7 +89,6 @@ export function displayWidth(text: string): number {
   return width;
 }
 
-/** Rangos de anchura doble (CJK y emoji). */
 function isWideCodePoint(code: number): boolean {
   return (
     (code >= 0x1100 && code <= 0x115f) ||
@@ -143,15 +104,6 @@ function isWideCodePoint(code: number): boolean {
   );
 }
 
-/**
- * Reparte entradas en lineas sin pasarse de `maxWidth` columnas.
- *
- * Discord parte las lineas donde le da la gana, y con listas largas eso deja
- * el emoji de estado de una entrada al final de una linea y el nombre en la
- * siguiente. Empaquetando aqui, cada entrada es un bloque indivisible y el
- * salto lo decide el bot. Una entrada que no quepa sola ocupa su propia linea:
- * antes romper la linea que romper la entrada.
- */
 export function packEntries(
   entries: readonly string[],
   options: { maxWidth: number; separator?: string; indent?: string },

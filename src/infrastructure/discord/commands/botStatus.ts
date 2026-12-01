@@ -1,8 +1,3 @@
-/**
- * `/botstatus` — estado del propio bot: bucle, ultima publicacion y latencia.
- *
- * Sirve para responder a "¿esta actualizandose?" sin tener que mirar el journal.
- */
 import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 
 import {

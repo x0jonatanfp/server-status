@@ -1,12 +1,3 @@
-/**
- * Lectura de temperaturas de discos SATA con `smartctl -j -A -d sat`.
- *
- * Se llama sin shell y, si el binario no puede abrir el disco, se reintenta con
- * `sudo -n` (la regla NOPASSWD para `/usr/sbin/smartctl` ya existe); si aun asi
- * falla, el sensor sale N/A. En esta maquina el primer intento funciona porque
- * el usuario del servicio esta en el grupo `disk`, asi que el reintento no
- * cuesta nada y cubre el caso contrario.
- */
 import type { TemperatureSensor } from "../../domain/entities/inventory.ts";
 import { defaultExec, stdoutOf, type ExecFileFn } from "../exec.ts";
 
@@ -15,7 +6,6 @@ export const DEFAULT_SUDO_PATH = "/usr/bin/sudo";
 const DEFAULT_TIMEOUT_MS = 5000;
 
 export interface SmartctlTemperatureReader {
-  /** Grados del disco, o `null` si no se puede leer (nunca lanza). */
   read(sensor: TemperatureSensor): Promise<number | null>;
 }
 
@@ -63,11 +53,6 @@ async function readDevice(device: string, setup: SmartctlSetup): Promise<number 
   return viaSudo;
 }
 
-/**
- * Ejecuta smartctl y saca la temperatura del JSON. smartctl sale con codigo
- * distinto de cero cuando alguna comprobacion falla aunque el JSON venga
- * completo, asi que se intenta parsear la salida tambien en ese caso.
- */
 async function runSmartctl(
   exec: ExecFileFn,
   file: string,

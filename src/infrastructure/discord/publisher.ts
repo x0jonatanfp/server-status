@@ -1,13 +1,3 @@
-/**
- * Adaptadores de publicacion y de alertas.
- *
- * Un canal de Discord se reduce a la interfaz minima que necesita el caso de uso
- * (enviar y editar), asi que los tests del bucle inyectan un doble sin cliente.
- *
- * "Editar y solo reenviar si ya no existe" es el comportamiento que evita el bug
- * del bot antiguo, que publicaba un mensaje nuevo cada cinco minutos y con el se
- * perdian reacciones e hilos.
- */
 import type {
   Channel,
   Client,
@@ -23,10 +13,8 @@ import type { LoggerPort } from "../../domain/ports/logger.ts";
 import type { PublishResult, StatusPublisherPort } from "../../domain/ports/status-publisher.ts";
 import { toComponents } from "./status-view.ts";
 
-/** Codigo de Discord para "mensaje desconocido". */
 export const UNKNOWN_MESSAGE_CODE = 10008;
 
-/** Canal con lo minimo que necesita el publisher (los tests inyectan un doble). */
 export interface StatusChannel {
   send(payload: MessageCreateOptions): Promise<{ id: string }>;
   messages: {
@@ -38,7 +26,6 @@ export interface ChannelResolver {
   resolve(channelId: string): Promise<StatusChannel | null>;
 }
 
-/** Canal con historial: es lo que hace falta para poder editar el mensaje. */
 interface EditableChannel {
   messages: {
     fetch(id: string): Promise<{ edit(payload: MessageEditOptions): Promise<unknown> }>;
@@ -71,15 +58,10 @@ export function createChannelResolver(client: Client): ChannelResolver {
   };
 }
 
-/** `true` si el error es "el mensaje ya no existe" y hay que reenviarlo. */
 export function isUnknownMessage(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === UNKNOWN_MESSAGE_CODE;
 }
 
-/**
- * Publisher de Discord: edita el mensaje guardado y solo reenvia si ya no
- * existe.
- */
 export function createDiscordPublisher(
   resolver: ChannelResolver,
   logger: Pick<LoggerPort, "debug" | "warn">,
@@ -114,7 +96,6 @@ export function createDiscordPublisher(
   };
 }
 
-/** Texto de las alertas, para el canal de alertas. */
 export function formatAlerts(alerts: Alert[]): string {
   return alerts
     .map(
@@ -124,7 +105,6 @@ export function formatAlerts(alerts: Alert[]): string {
     .join("\n\n");
 }
 
-/** Notificador: manda las alertas al canal configurado, o avisa de que no lo hay. */
 export function createDiscordAlertNotifier(options: {
   resolver: ChannelResolver;
   alertChannelId: string | null;
@@ -132,9 +112,6 @@ export function createDiscordAlertNotifier(options: {
 }): AlertNotifierPort {
   return {
     async notify(alerts: Alert[]): Promise<void> {
-      // Sin ALERT_CHANNEL_ID las alertas se quedan en el log del servicio, que
-      // es el modo elegido para no ensuciar Discord. Se registran con su
-      // severidad para poder filtrarlas.
       if (options.alertChannelId === null) {
         for (const alert of alerts) {
           const line = `${alert.title} — ${alert.detail}`;

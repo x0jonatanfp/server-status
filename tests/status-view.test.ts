@@ -20,13 +20,10 @@ import {
   type StatusRendererOptions,
 } from "../src/infrastructure/discord/status-view.ts";
 
-/** Espacio duro: es el que impide que Discord parta una entrada de la lista. */
 const NBSP = "\u00A0";
 
-/** Emoji de estado que puede abrir una entrada de servicio. */
 const STATE_MARKS = ["✅", "❌", "⚠️", "❔"];
 
-/** Columna donde arranca la primera marca de estado de una linea. */
 function markColumn(line: string): number {
   const columns = STATE_MARKS.map((mark) => line.indexOf(mark)).filter((index) => index >= 0);
   return columns.length === 0 ? -1 : Math.min(...columns);
@@ -36,15 +33,10 @@ function endsWithMark(line: string): boolean {
   return STATE_MARKS.some((mark) => line.endsWith(mark));
 }
 
-/** Cuadrados de la barra: llenos o vacios. */
 function hasBar(line: string): boolean {
   return line.includes("🟪") || line.includes("⬜");
 }
 
-/**
- * La barra de una fila. El flag `u` es imprescindible: sin el, la clase de
- * caracteres casaria medio emoji (un suplente suelto) en vez del cuadrado.
- */
 function barOf(line: string): string {
   return /[🟪⬜]+/u.exec(line)?.[0] ?? "";
 }
@@ -64,7 +56,6 @@ const THRESHOLDS: Record<MetricKey, MetricThreshold> = {
   ping_ms: { warn: 100, crit: 500 },
 };
 
-/** Las seis filas del inventario real: CPU, GPU, RAM y los tres volumenes. */
 const RESOURCES: ResourceSettings = {
   cpu: { label: "CPU", icon: "🧠", temperature: "CPU" },
   gpu: {
@@ -157,7 +148,6 @@ function snapshot(overrides: Partial<StatusSnapshot> = {}): StatusSnapshot {
   };
 }
 
-/** Bloque del mensaje que empieza por el emoji indicado. */
 function section(view: { blocks: string[] }, emoji: string): string {
   const block = view.blocks.find((candidate) => candidate.startsWith(emoji));
   if (block === undefined) throw new Error(`no hay bloque que empiece por ${emoji}`);
@@ -168,7 +158,6 @@ function lines(block: string): string[] {
   return block.split("\n");
 }
 
-/** Las seis filas de recursos, sin la cabecera. */
 function resourceRows(view: { blocks: string[] }): string[] {
   return lines(section(view, "⚙️")).slice(1);
 }
@@ -236,7 +225,6 @@ describe("renderStatusView", () => {
 
     expect(view.level).toBe("ok");
     expect(view.accentColor).toBe(0x00ff41);
-    // La latencia se sigue viendo en su bloque.
     expect(section(view, "📡")).toBe("📡 RED\nBot 600 ms");
   });
 
@@ -251,7 +239,6 @@ describe("renderStatusView", () => {
     expect(rows[4]).toContain(`📀${NBSP}SSD`);
     expect(rows[5]).toContain(`🗄️${NBSP}HDD`);
 
-    // CPU y GPU llevan su `%` y su temperatura; RAM su uso y los discos sus GB.
     expect(rows[0]).toContain("23.1%");
     expect(rows[0]).toContain("45.1 °C");
     expect(rows[1]).toContain("0.0%");
@@ -263,7 +250,6 @@ describe("renderStatusView", () => {
     expect(rows[4]).toContain("78.0 GB / 116.0 GB");
     expect(rows[5]).toContain("124.0 GB / 916.0 GB");
 
-    // Las filas de disco no ensenan un porcentaje de uso.
     for (const row of rows.slice(3)) {
       expect(row).not.toContain("%");
     }
@@ -275,7 +261,6 @@ describe("renderStatusView", () => {
 
     expect(hasBar(gpu)).toBe(false);
     expect(gpu).not.toContain("%");
-    // Queda su temperatura, que si se ha podido leer.
     expect(gpu).toContain("42.0 °C");
   });
 
@@ -284,7 +269,6 @@ describe("renderStatusView", () => {
       snapshot({
         system: {
           ...snapshot().system,
-          // Falta /mnt/ssd: su fila no puede coger los GB de otro mount.
           disks: snapshot().system.disks.filter((disk) => disk.mount !== "/mnt/ssd"),
         },
       }),
@@ -314,7 +298,6 @@ describe("renderStatusView", () => {
     const [cpu, , ram, nvme] = resourceRows(view);
     expect(barOf(cpu ?? "")).toBe("🟪" + "⬜".repeat(9));
     expect(barOf(nvme ?? "")).toBe("🟪".repeat(10));
-    // 0 % se queda entero en blanco.
     expect(barOf(ram ?? "")).toBe("⬜".repeat(10));
   });
 
@@ -333,7 +316,6 @@ describe("renderStatusView", () => {
     const [cpu, gpu] = resourceRows(view);
     expect(cpu).toContain("95.0 °C");
     expect(cpu).toContain("❌");
-    // Sin dato de uso pero con temperatura normal: la fila no se marca.
     for (const mark of ["❌", "⚠️", "❔"]) expect(gpu).not.toContain(mark);
     expect(view.level).toBe("critical");
   });
@@ -400,24 +382,18 @@ describe("renderStatusView", () => {
       );
       const rows = serviceLines(view);
 
-      // Cada entrada es un bloque indivisible: un solo espacio duro por unidad.
       expect(rows.join("\n").split(NBSP)).toHaveLength(units.length + 1);
-      // Ninguna linea se pasa del ancho prometido ni termina en un emoji
-      // huerfano con el nombre del servicio en la linea siguiente.
       for (const row of rows) {
         expect(displayWidth(row)).toBeLessThanOrEqual(MAX_LINE_WIDTH);
         expect(endsWithMark(row)).toBe(false);
         expect(row.trim()).not.toBe("");
       }
-      // Los nombres largos quedan enteros en una linea.
     expect(rows.some((row) => row.includes(`✅${NBSP}postgresql@16-main`))).toBe(true);
     expect(rows.some((row) => row.includes(`✅${NBSP}f2b_private_bot`))).toBe(true);
-    // Con grupos, cada linea empieza por su etiqueta o por la indentacion.
       if (showGroups) {
         expect(rows.some((row) => row.startsWith("Infra "))).toBe(true);
         expect(rows.some((row) => row.startsWith("Apps  "))).toBe(true);
         expect(rows.some((row) => row.startsWith("Bots  "))).toBe(true);
-        // Las continuaciones van alineadas con la primera entrada del grupo.
         expect(new Set(rows.map(markColumn)).size).toBe(1);
       } else {
     expect(rows.some((row) => row.startsWith("Infra"))).toBe(false);
@@ -443,7 +419,6 @@ describe("renderStatusView", () => {
     expect(websites).toContain("✅ app-uno 118 ms");
     expect(websites).toContain("❌ caida-app 503 · 12 ms");
     expect(websites).toContain("❌ muda-app timeout");
-    // Una web caida no pone el mensaje en rojo, solo en ambar.
     expect(view.level).toBe("warning");
   });
 
@@ -507,7 +482,6 @@ describe("renderStatusView", () => {
     };
     const view = renderStatusView(snapshot(), options({ display }));
 
-    // Sin grupos no aparece el nombre de ninguno.
     expect(serviceLines(view).some((row) => row.startsWith("Infra"))).toBe(false);
     expect(serviceLines(view).some((row) => row.startsWith("Bots"))).toBe(false);
 
@@ -518,7 +492,6 @@ describe("renderStatusView", () => {
 
   it("una barra con otro numero de bloques sale del inventario", () => {
     const view = renderStatusView(snapshot(), options({ display: { ...DISPLAY, progressBarBlocks: 5 } }));
-    // 23.1 % de 5 bloques: 1 lleno (y la barra ocupa 5, no 10).
     expect(barOf(resourceRows(view)[0] ?? "")).toBe("🟪⬜⬜⬜⬜");
   });
 
@@ -551,12 +524,9 @@ describe("renderStatusView", () => {
     expect(text).toContain("✅ example.com N/A");
 
     const rows = resourceRows(view);
-    // Ni CPU ni RAM ni los discos: todas las filas salen sin barra.
     for (const row of rows) expect(hasBar(row)).toBe(false);
     expect(rows[0]).toContain("N/A");
-    // El HDD no se ha podido leer: su temperatura tambien es N/A.
     expect(rows[5]).toContain(`❔`);
-    // El pie no se rompe sin sistema operativo.
     expect(footerLines(view)[0]).toContain("N/A");
   });
 
@@ -565,7 +535,6 @@ describe("renderStatusView", () => {
       const view = renderStatusView(snapshot(), options({ display: { ...DISPLAY, showGroups } }));
       for (const block of view.blocks) {
         for (const line of lines(block)) {
-          // La tabla de recursos no se empaqueta: tiene su propio presupuesto.
           if (block.startsWith("⚙️")) continue;
           expect(displayWidth(line)).toBeLessThanOrEqual(MAX_LINE_WIDTH);
         }
@@ -620,7 +589,6 @@ describe("toComponents", () => {
     const json = components[0]?.toJSON();
     expect(json?.type).toBe(17);
     expect(json?.accent_color).toBe(0x00ff41);
-    // Un TextDisplay por bloque, con un separador entre bloques.
     expect(json?.components).toHaveLength(view.blocks.length * 2 - 1);
   });
 });

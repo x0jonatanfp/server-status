@@ -1,5 +1,3 @@
-# Plantilla para systemd: `make install` sustituye los marcadores @...@ por el
-# usuario, grupo, home, destino y binario de Node del entorno.
 [Unit]
 Description=Server Status — estado del servidor en Discord
 After=network-online.target
@@ -14,8 +12,6 @@ Group=@DEPLOY_GROUP@
 WorkingDirectory=@DEST@
 Environment=HOME=@DEPLOY_HOME@
 Environment=LOG_FILE=/var/log/server-status.log
-# El lanzador de secretos carga el .env del destino (token y canales). Si no se
-# usa, se cambia por la invocacion directa de @NODE_BIN@.
 ExecStart=@DEPLOY_HOME@/.secrets/bin/run srv:server-status -- @NODE_BIN@ dist/index.js
 Restart=always
 RestartSec=15
@@ -25,13 +21,9 @@ StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=server-status
 
-# Limites de recursos
 LimitNOFILE=65536
 MemoryMax=512M
 
-# El bot invoca `sudo -n fail2ban-client`: NoNewPrivileges lo romperia.
-# ProtectSystem=full deja /usr, /boot y /etc en solo lectura; /var y ~ siguen
-# escribibles.
 ProtectSystem=full
 PrivateTmp=true
 

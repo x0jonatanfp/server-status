@@ -69,7 +69,6 @@ describe("progressBar", () => {
   });
 
   it("con consumo mayor que 0 pinta al menos un bloque", () => {
-    // Un 2 % en una barra de 10 bloques redondearia a 0 y pareceria vacio.
     expect(progressBar(2, 10)).toBe("🟪" + "⬜".repeat(9));
     expect(progressBar(0.4, 10)).toBe("🟪" + "⬜".repeat(9));
     expect(progressBar(0, 10)).toBe("⬜".repeat(10));
@@ -127,7 +126,6 @@ describe("packEntries", () => {
       "a · b",
       "c",
     ]);
-    // La indentacion tambien consume ancho: "  aaa bbb" son 9 columnas.
     expect(packEntries(["aaa", "bbb"], { maxWidth: 7, indent: "  " })).toEqual([
       "  aaa",
       "  bbb",
@@ -136,7 +134,6 @@ describe("packEntries", () => {
 
   it("mide los emoji como dos columnas para no pasarse del ancho", () => {
     const entries = ["✅ nginx", "✅ fail2ban"];
-    // "✅ nginx ✅ fail2ban" son 8 + 1 + 11 = 20 columnas (cada ✅ ocupa dos).
     expect(packEntries(entries, { maxWidth: 20 })).toEqual(["✅ nginx ✅ fail2ban"]);
     expect(packEntries(entries, { maxWidth: 19 })).toEqual(["✅ nginx", "✅ fail2ban"]);
   });

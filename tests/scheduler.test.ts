@@ -62,10 +62,6 @@ function logger() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 }
 
-/**
- * Publisher de mentira que imita a Discord: guarda los mensajes publicados y,
- * como Discord, falla al editar uno que ya no existe.
- */
 class FakePublisher implements StatusPublisherPort {
   readonly messages = new Map<string, StatusView>();
   readonly calls: Array<{ existing: string | null; published: string }> = [];
@@ -147,7 +143,6 @@ describe("StatusLoop", () => {
     const before = build({ storePath, publisher });
     const run = await before.loop.runOnce("startup");
 
-    // Reinicio: otro bucle y otro store, el mismo fichero de estado.
     const after = build({ storePath, publisher });
     const restarted = await after.loop.runOnce("startup");
 
@@ -161,7 +156,6 @@ describe("StatusLoop", () => {
     const publisher = new FakePublisher();
     const { loop, store } = build({ storePath, publisher });
 
-    // Estado de un mensaje que se ha borrado a mano en Discord.
     await store.setMessageId(CHANNEL, "message-deleted");
     const result = await loop.runOnce("interval");
 
@@ -219,7 +213,6 @@ describe("StatusLoop", () => {
     const { loop } = build({
       storePath: tmpStatePath(),
       publisher,
-      // 0,02 s: el intervalo es el de la configuracion, no una constante.
       updateIntervalSeconds: 0.02,
       collect: async () => {
         collectCalls += 1;
@@ -228,14 +221,12 @@ describe("StatusLoop", () => {
     });
 
     loop.start();
-    // El arranque dispara un ciclo inmediato.
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(collectCalls).toBeGreaterThanOrEqual(1);
 
     await new Promise((resolve) => setTimeout(resolve, 200));
     const afterInterval = collectCalls;
     expect(afterInterval).toBeGreaterThanOrEqual(3);
-    // Se edita el mismo mensaje en cada ciclo.
     expect(publisher.messages.size).toBe(1);
 
     await loop.stop();
@@ -269,12 +260,10 @@ describe("StatusLoop", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]?.[0]?.key).toBe("temperature:CPU");
 
-    // Siguiente ciclo dentro del cooldown: no se repite.
     now += 5 * 60_000;
     await loop.runOnce("interval");
     expect(sent).toHaveLength(1);
 
-    // Pasado el cooldown vuelve a avisar.
     now += 30 * 60_000;
     await loop.runOnce("interval");
     expect(sent).toHaveLength(2);
@@ -343,7 +332,6 @@ describe("StatusLoop", () => {
     expect(firstIdB).not.toBeNull();
     expect(firstIdA).not.toBe(firstIdB);
 
-    // El segundo ciclo edita los dos, no crea ninguno nuevo.
     const second = await loop.runOnce("interval");
     expect(second.created).toBe(false);
     expect(publisher.calls).toHaveLength(4);

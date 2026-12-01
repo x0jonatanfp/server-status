@@ -1,14 +1,3 @@
-/**
- * `/unban <ip>` — desbanea una IP en todas las carceles de fail2ban.
- *
- * La validacion de la IP vive en el adaptador de fail2ban: si no es valida no se
- * ejecuta ningun proceso, y aqui solo se informa.
- *
- * La respuesta es UNA linea de texto efimera (solo la ve quien escribe el
- * comando y desaparece): no lleva contenedor ni el detalle carcel por carcel,
- * porque el mensaje no se queda. La marca sigue siendo honesta: `0/N` no se
- * pinta con un ✅.
- */
 import { SlashCommandBuilder } from "discord.js";
 
 import { InvalidIpError } from "../../fail2ban/client.ts";
@@ -16,7 +5,6 @@ import type { Fail2banUnbanResult } from "../../../domain/entities/fail2ban-stat
 import { ensureRole } from "./access.ts";
 import type { CommandDefinition } from "./types.ts";
 
-/** Milisegundos que la confirmacion se queda a la vista antes de borrarse. */
 export const UNBAN_RESULT_TTL_MS = 8000;
 
 export const unbanCommand: CommandDefinition = {
@@ -58,7 +46,6 @@ export const unbanCommand: CommandDefinition = {
   },
 };
 
-/** Resumen de una linea: marca segun cuantas carceles entraron y, si fallan, cuales. */
 function summarize(result: Fail2banUnbanResult): string {
   const total = result.jails.length;
   const unbanned = result.jails.filter((jail) => jail.ok).length;

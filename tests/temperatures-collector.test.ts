@@ -1,12 +1,3 @@
-/**
- * Temperaturas: los sensores van detras de puertos, asi que aqui no hay ni un
- * fichero de `/sys/class/hwmon` ni un `smartctl` de verdad. Se le pasan dobles
- * al lector de hwmon (su sistema de ficheros es inyectable) y al de smartctl
- * (`exec` inyectable), y al adaptador del puerto se le dan lectores ya hechos.
- *
- * Es justo el motivo de la hexagonal: el test comprueba el filtrado, el orden y
- * los fallos sin depender de los sensores de la maquina.
- */
 import { describe, expect, it } from "vitest";
 
 import type { TemperatureSensor } from "../src/domain/entities/inventory.ts";
@@ -24,7 +15,6 @@ import {
   describeSensor,
 } from "../src/infrastructure/metrics/temperatures.ts";
 
-/** Arbol de hwmon en memoria: `{ chip: { fichero: contenido } }`. */
 function memoryHwmon(tree: Record<string, Record<string, string>>, root = "/fake/hwmon") {
   const fileSystem: HwmonFileSystem = {
     listDir(path) {
@@ -44,7 +34,6 @@ function memoryHwmon(tree: Record<string, Record<string, string>>, root = "/fake
   return { root, fileSystem };
 }
 
-/** El mismo reparto de chips de la maquina, pero en memoria. */
 const HWMON_TREE = {
   hwmon0: { name: "acpitz", temp1_input: "16800" },
   hwmon1: {
@@ -57,7 +46,6 @@ const HWMON_TREE = {
   hwmon2: {
     name: "it8792",
     temp1_input: "35000",
-    // Termistor desconectado: lectura imposible, la descarta el dominio.
     temp2_input: "-55000",
     temp3_input: "35000",
   },
@@ -75,7 +63,6 @@ const SENSORS: TemperatureSensor[] = [
   { source: "smartctl", device: "/dev/sdb", name: "HDD", warn: 55, crit: 65 },
 ];
 
-/** Lector de hwmon de mentira: una lectura por sensor, en su orden. */
 function fakeHwmonReader(readings: Array<number | null>) {
   const seen: string[] = [];
   return {
@@ -125,16 +112,14 @@ describe("adaptador del puerto de temperaturas", () => {
       "HDD",
     ]);
     expect(readings.map((reading) => reading.celsius)).toEqual([
-      // hwmon publica miligrados y el dominio redondea a un decimal: 47375 -> 47.4
       47.4,
       44,
-      40.9, // 40850 -> 40.85 -> 40.9
+      40.9,
       35,
-      null, // -55 C: lectura imposible, descartada
+      null,
       38,
       34,
     ]);
-    // Solo se le piden a hwmon los sensores de hwmon, y a smartctl los discos.
     expect(hwmon.seen).toEqual(["CPU", "GPU", "NVMe", "Placa", "Placa rara"]);
     expect(smartctl.seen).toEqual(["/dev/sda", "/dev/sdb"]);
   });
@@ -189,7 +174,6 @@ describe("lector de hwmon", () => {
       { source: "hwmon", chip: "nonexistent", name: "Ghost", warn: 50, crit: 60 },
     ]);
 
-    // hwmon publica miligrados y el filtro es del dominio, aqui no se aplica.
     expect(values).toEqual([47.375, 40.85, 35, null]);
   });
 
@@ -243,7 +227,6 @@ describe("lector de smartctl", () => {
 
   it("la saca tambien cuando smartctl sale con codigo distinto de cero", async () => {
     const exec: ExecFileFn = async () => {
-      // smartctl devuelve el JSON completo y aun asi falla la comprobacion.
       throw Object.assign(new Error("salida 4"), {
         stdout: JSON.stringify({ temperature: { current: 39 } }),
       });
@@ -317,7 +300,6 @@ describe("describeSensor", () => {
   });
 });
 
-/** Comprobacion con los sensores reales de esta maquina, sin tocar el sistema. */
 describe.runIf(process.platform === "linux")("adaptador con los sensores de esta maquina", () => {
   it("todas las lecturas validas caen dentro del rango fisico", async () => {
     const { root, fileSystem } = memoryHwmon(HWMON_TREE);
