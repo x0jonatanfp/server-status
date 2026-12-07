@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.1.1](https://github.com/x0jonatanfp/server-status/compare/v2.1.0...v2.1.1) (2026-12-07)
+
+### Bug Fixes
+
+* muestra solo la imagen en el formato imagen ([3895eaf](https://github.com/x0jonatanfp/server-status/commit/3895eafe6fa2b5a1c0575cddb74d4a5316c9fc74))
+
 ## [2.1.0](https://github.com/x0jonatanfp/server-status/compare/v2.0.1...v2.1.0) (2026-12-07)
 
 ### Features
