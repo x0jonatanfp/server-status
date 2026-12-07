@@ -25,6 +25,11 @@ systemd services, websites and latencies, in a single message that is edited.**
 - Raises alerts for **thresholds** (CPU, memory, disk, ping and temperature) with a cooldown:
   to the service log, or to a Discord channel if you define `ALERT_CHANNEL_ID`.
 - Includes `/unban` to unban an IP from all fail2ban jails.
+- Two message layouts, chosen with `STATUS_LAYOUT` in `.env`: `text` (default, Discord
+  Components V2) or `image`, a PNG of the whole panel rendered with
+  [satori](https://github.com/vercel/satori) and resvg (WebAssembly) inside the same edited
+  message. The image looks the same on any screen width; its title, logo, fonts and colours
+  are set in `display.image` of the inventory.
 
 Everything it shows comes from the configuration: there are no hosts, services or channels
 in the code.
@@ -100,6 +105,11 @@ once, the list goes in `STATUS_CHANNEL_IDS`.
   volumes), which blocks are shown and the alert thresholds. It is commented
   in `inventory.yaml.example`.
 
+With `STATUS_LAYOUT=image`, `display.image` is required: `title`, an optional
+`subtitle` and `logo` (SVG or PNG), the `fonts` (`sans`, `sans_bold` and `mono`,
+TTF or OTF: satori does not read woff2), an optional `theme` and `width`. If an
+image fails to render, that cycle is published as text.
+
 A bad `.env` or `inventory.yaml` **aborts startup**, saying which key fails,
 instead of starting halfway.
 
@@ -148,7 +158,8 @@ the `DEST` destination. For another destination:
 `make install DEST=/path/to/service` (and the same `DEST` in `make deploy`).
 
 The esbuild bundle is self-contained: `dist/index.js` does not need
-`node_modules` at the destination. The unit template starts the bot through a
+`node_modules` at the destination; `pnpm build` copies resvg's `index_bg.wasm`
+next to it, and `make deploy` syncs both. The unit template starts the bot through a
 secrets launcher of your machine; if you do not use one, change `ExecStart` to
 invoke Node directly.
 

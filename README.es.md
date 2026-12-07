@@ -25,6 +25,11 @@ servicios systemd, webs y latencias, en un solo mensaje que se edita.**
 - Avisa de **umbrales** (CPU, memoria, disco, ping y temperatura) con cooldown:
   al log del servicio, o a un canal de Discord si defines `ALERT_CHANNEL_ID`.
 - Incluye `/unban` para desbanear una IP de todas las cárceles de fail2ban.
+- Dos formatos de mensaje, a elegir con `STATUS_LAYOUT` en el `.env`: `text` (por defecto,
+  Components V2 de Discord) o `image`, un PNG del panel entero generado con
+  [satori](https://github.com/vercel/satori) y resvg (WebAssembly) dentro del mismo mensaje
+  editado. La imagen se ve igual en cualquier ancho de pantalla; su título, logo, fuentes y
+  colores se configuran en `display.image` del inventario.
 
 Todo lo que muestra sale de la configuración: no hay hosts, servicios ni canales
 en el código.
@@ -100,6 +105,11 @@ vez, la lista va en `STATUS_CHANNEL_IDS`.
   volúmenes), qué bloques se muestran y los umbrales de alerta. Está comentado
   en `inventory.yaml.example`.
 
+Con `STATUS_LAYOUT=image`, `display.image` es obligatorio: `title`, `subtitle` y
+`logo` (SVG o PNG) opcionales, las fuentes en `fonts` (`sans`, `sans_bold` y
+`mono`, TTF u OTF: satori no lee woff2), y `theme` y `width` opcionales. Si una
+imagen falla al generarse, ese ciclo se publica en texto.
+
 Un `.env` o un `inventory.yaml` mal puestos **abortan el arranque** diciendo qué
 clave falla, en vez de arrancar a medias.
 
@@ -148,7 +158,8 @@ y el destino de `DEST`. Para otro destino: `make install DEST=/ruta/del/servicio
 (y el mismo `DEST` en `make deploy`).
 
 El bundle de esbuild es autocontenido: `dist/index.js` no necesita
-`node_modules` en destino. La plantilla de la unidad arranca el bot con un
+`node_modules` en destino; `pnpm build` copia a su lado el `index_bg.wasm` de
+resvg y `make deploy` sincroniza los dos. La plantilla de la unidad arranca el bot con un
 lanzador de secretos de tu máquina; si no usas uno, cambia `ExecStart` por la
 invocación directa de Node.
 

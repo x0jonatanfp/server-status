@@ -14,7 +14,7 @@ Hexagonal. Layers: `src/domain/` → `src/application/` → `src/infrastructure/
 
 - `src/domain/entities/`: `status-snapshot`, `system-metrics`, `temperature-reading`, `service-status`, `website-status`, `fail2ban-status`, `alert`, `inventory`, `status-view`.
 - `src/domain/ports/`: ports (`metrics`, `temperatures`, `services`, `websites`, `fail2ban`, `bot-status`, `state-store`, `status-renderer`, `status-publisher`, `alerts`, `logger`).
-- `src/domain/services/`: pure logic (`thresholds.ts`, `temperatures.ts`, `format.ts`).
+- `src/domain/services/`: pure logic (`thresholds.ts`, `temperatures.ts`, `format.ts`, `status-panel.ts`: the structured panel model both layouts render from).
 - `src/application/`:
   - `collect-status.ts`: joins the collection ports into a `StatusSnapshot`.
   - `publish-status.ts`: `StatusLoop`. A cycle collects, renders, edits the message and persists its id. Cycles do not overlap, and failures are logged without stopping the loop.
@@ -23,6 +23,7 @@ Hexagonal. Layers: `src/domain/` → `src/application/` → `src/infrastructure/
   - `metrics/`: `systeminformation`, `/sys/class/drm` (GPU), `/sys/class/hwmon` and `smartctl` (temperatures).
   - `systemd/service-status.ts`, `http/website-probe.ts`, `fail2ban/client.ts`.
   - `discord/`: `client.ts` (client, presence, connection, interactions), `publisher.ts`, `status-view.ts` (render in Components V2), `commands/`.
+  - `image/`: the `image` layout. `panel-tree.ts` builds the satori element tree (pure), `status-image.ts` renders it to PNG, `resvg-wasm.ts` loads the wasm once.
   - `persistence/state-store.ts`, `config/` (`env.ts`, `inventory.ts`, `validation.ts`, `version.ts`), `logging/logger.ts`, `exec.ts`.
 - `src/index.ts`: `main()` wires adapters to ports. It loads the configuration and the inventory; if they fail, `ConfigError` aborts with exit code 1. It only starts when run as a program, never when imported from tests.
 
@@ -62,6 +63,10 @@ Flow: `StatusLoop` → `collectStatus` (ports) → `renderer` → `publisher` (e
 - Configuration: `.env` (not versioned) based on `.env.example`; `inventory.yaml` (not versioned) based on `inventory.yaml.example`. Both abort startup if they are invalid.
 
 ## Decisions and pitfalls
+
+- **Two layouts.** `STATUS_LAYOUT=text|image`. Both render from `status-panel.ts`; the text snapshot must not change when touching the image. In `image` mode the PNG goes in a `MediaGallery` inside the same container, and the edit sends `attachments: []` plus the new file so the old image is replaced, not accumulated. A failed image render falls back to text for that cycle.
+- **resvg as WebAssembly.** `@resvg/resvg-wasm`, not `@resvg/resvg-js`: a native binary would not fit the bundle without `node_modules`. `pnpm build` copies `index_bg.wasm` next to `dist/index.js`. The banner renames `createRequire` because the bundle already declares it.
+- **Image branding is configuration.** Title, logo, fonts and theme live in `display.image` of the inventory; the code ships a neutral theme. satori needs TTF/OTF fonts (no woff2).
 
 - **Edit, not resend.** A single message per channel that is edited on every cycle, so reactions and threads are not lost. If `STATUS_CHANNEL_IDS` changes or `/set_channel` is used, the id is persisted in the state (`store.getStatusChannelId()`) and takes precedence over `.env`.
 - **Presence.** Discord's custom status expires after some hours, so `refreshPresence` is called on every cycle and on (re)connection (`attachPresence`).
