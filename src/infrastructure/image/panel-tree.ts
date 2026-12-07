@@ -1,6 +1,10 @@
 import type { DisplayColors, ImageDisplaySettings, ImageTheme } from "../../domain/entities/inventory.ts";
 import { formatMilliseconds, formatPercent } from "../../domain/services/format.ts";
-import type { PanelResourceRow, StatusPanel } from "../../domain/services/status-panel.ts";
+import type {
+  PanelResourceRow,
+  PanelServiceGroup,
+  StatusPanel,
+} from "../../domain/services/status-panel.ts";
 import type { Level } from "../../domain/services/thresholds.ts";
 
 const MARGIN = 28;
@@ -48,9 +52,7 @@ export function buildPanelTree(input: PanelTreeInput): PanelTree {
     sections.push(
       section(theme, [
         eyebrow("SERVICIOS", theme, `${panel.services.running}/${panel.services.total}`),
-        node({ display: "flex", flexWrap: "wrap" }, panel.services.groups.flatMap((group) =>
-          group.units.map((unit) => serviceChip(unit.unit, unit.level, theme, colors)),
-        )),
+        ...panel.services.groups.map((group) => serviceGroup(group, theme, colors)),
       ]),
     );
   }
@@ -188,6 +190,25 @@ function bar(percent: number | null, width: number, theme: ImageTheme): PanelNod
 
   return node({ display: "flex", width, height: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, background: rgba(theme.text, 0.08) }, [
     node({ width: `${filled}%`, height: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, backgroundImage: `linear-gradient(90deg, ${gradient})` }, []),
+  ]);
+}
+
+function serviceGroup(
+  group: PanelServiceGroup,
+  theme: ImageTheme,
+  colors: DisplayColors,
+): PanelNode {
+  const units = [...group.units].sort((left, right) =>
+    left.unit.localeCompare(right.unit, undefined, { sensitivity: "base" }),
+  );
+  const running = group.units.filter((unit) => unit.level === "ok").length;
+
+  return node({ display: "flex", flexDirection: "column", marginBottom: 4 }, [
+    eyebrow(group.group.toUpperCase(), theme, `${running}/${group.units.length}`),
+    node(
+      { display: "flex", flexWrap: "wrap" },
+      units.map((unit) => serviceChip(unit.unit, unit.level, theme, colors)),
+    ),
   ]);
 }
 

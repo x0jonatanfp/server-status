@@ -153,6 +153,86 @@ describe("buildPanelTree", () => {
     expect(content).toContain("crítico");
   });
 
+  it("agrupa los servicios en el orden del inventario, con su contador", () => {
+    const panel = buildStatusPanel(
+      snapshot({
+        services: [
+          {
+            group: "Sistema",
+            units: [
+              { unit: "redis-server", state: "active" },
+              { unit: "fail2ban", state: "failed" },
+              { unit: "nginx", state: "active" },
+            ],
+          },
+          {
+            group: "Propios",
+            units: [
+              { unit: "server-status", state: "active" },
+              { unit: "auth-service", state: "inactive" },
+            ],
+          },
+        ],
+      }),
+      OPTIONS,
+    );
+    const { tree } = buildPanelTree({ panel, image: IMAGE, colors: COLORS, logo: null });
+    const content = texts(tree);
+
+    expect(content).toContain("SISTEMA");
+    expect(content).toContain("PROPIOS");
+    expect(content).toContain("2/3");
+    expect(content).toContain("1/2");
+    expect(content.indexOf("SISTEMA")).toBeLessThan(content.indexOf("nginx"));
+    expect(content.indexOf("nginx")).toBeLessThan(content.indexOf("PROPIOS"));
+  });
+
+  it("ordena las unidades alfabeticamente dentro de su grupo, sin distinguir mayusculas", () => {
+    const panel = buildStatusPanel(
+      snapshot({
+        services: [
+          {
+            group: "Sistema",
+            units: [
+              { unit: "nginx", state: "active" },
+              { unit: "Apache2", state: "active" },
+              { unit: "fail2ban", state: "active" },
+              { unit: "postgresql@18-main", state: "active" },
+            ],
+          },
+        ],
+      }),
+      OPTIONS,
+    );
+    const { tree } = buildPanelTree({ panel, image: IMAGE, colors: COLORS, logo: null });
+    const content = texts(tree);
+    const order = ["Apache2", "fail2ban", "nginx", "postgresql@18-main"].map((unit) =>
+      content.indexOf(unit),
+    );
+
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((left, right) => left - right)).toEqual(order);
+  });
+
+  it("un grupo con un servicio caido lleva su chip en critico", () => {
+    const panel = buildStatusPanel(
+      snapshot({
+        services: [
+          { group: "Sistema", units: [{ unit: "nginx", state: "active" }] },
+          { group: "Propios", units: [{ unit: "auth-service", state: "failed" }] },
+        ],
+      }),
+      OPTIONS,
+    );
+    const { tree } = buildPanelTree({ panel, image: IMAGE, colors: COLORS, logo: null });
+    const content = texts(tree);
+
+    expect(content).toContain("SISTEMA");
+    expect(content).toContain("PROPIOS");
+    expect(content).toContain("0/1");
+    expect(styles(tree).some((style) => style.background === "rgba(255, 0, 64, 0.08)")).toBe(true);
+  });
+
   it("pinta un chip por servicio con el color de su nivel", () => {
     const panel = buildStatusPanel(snapshot(), OPTIONS);
     const { tree } = buildPanelTree({ panel, image: IMAGE, colors: COLORS, logo: null });

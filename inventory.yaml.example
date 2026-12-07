@@ -12,7 +12,10 @@ websites:
   - url: https://example.com
     label: example
 
-# Unidades systemd, agrupadas para que el mensaje no sea una lista plana.
+# Unidades systemd, agrupadas para que el mensaje no sea una lista plana. Los
+# grupos se pintan en el orden de esta lista: en el panel de imagen siempre se
+# muestran (con sus activos/total y las unidades en orden alfabetico) y en el de
+# texto dependen de display.show_groups.
 services:
   - group: Infra
     units: [nginx, fail2ban, postgresql@16-main, redis-server]
