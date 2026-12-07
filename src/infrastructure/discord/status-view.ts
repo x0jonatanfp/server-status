@@ -169,10 +169,6 @@ export function toComponents(view: StatusView): {
   flags: number;
 } {
   const container = new ContainerBuilder().setAccentColor(view.accentColor);
-  view.blocks.forEach((block, index) => {
-    if (index > 0) container.addSeparatorComponents(new SeparatorBuilder());
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(block));
-  });
   if (view.image !== undefined) {
     container.addMediaGalleryComponents(
       new MediaGalleryBuilder().addItems(
@@ -181,14 +177,19 @@ export function toComponents(view: StatusView): {
           .setDescription(view.image.altText),
       ),
     );
+  } else {
+    view.blocks.forEach((block, index) => {
+      if (index > 0) container.addSeparatorComponents(new SeparatorBuilder());
+      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(block));
+    });
   }
 
   return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 
 export function countComponents(view: StatusView): number {
+  if (view.image !== undefined) return 2;
   const blocks = view.blocks.length;
-  const images = view.image === undefined ? 0 : 1;
-  if (blocks === 0) return 1 + images;
-  return 1 + blocks + (blocks - 1) + images;
+  if (blocks === 0) return 1;
+  return 1 + blocks + (blocks - 1);
 }

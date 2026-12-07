@@ -17,6 +17,7 @@ import {
   type ChannelResolver,
   type StatusChannel,
 } from "../src/infrastructure/discord/publisher.ts";
+import { countComponents } from "../src/infrastructure/discord/status-view.ts";
 
 const CHANNEL = "111111111111111111";
 
@@ -86,6 +87,11 @@ function fakeChannel(exists = true) {
 }
 
 describe("createDiscordPublisher en modo imagen", () => {
+  it("con imagen el contenedor solo lleva la galeria, sin los bloques de texto", () => {
+    expect(countComponents(view(true))).toBe(2);
+    expect(countComponents(view(false))).toBe(4);
+  });
+
   it("manda el PNG como adjunto y la galeria que lo referencia", async () => {
     const fake = fakeChannel();
     const resolver: ChannelResolver = { resolve: async () => fake.channel };
@@ -100,7 +106,9 @@ describe("createDiscordPublisher en modo imagen", () => {
 
     const container = (payload?.components?.[0] as unknown as { toJSON(): Record<string, unknown> }).toJSON();
     expect(container["type"]).toBe(17);
-    const gallery = (container["components"] as Array<Record<string, unknown>>).at(-1);
+    const children = container["components"] as Array<Record<string, unknown>>;
+    expect(children).toHaveLength(1);
+    const gallery = children[0];
     expect(gallery?.["type"]).toBe(12);
     expect(gallery?.["items"]).toEqual([
       {
