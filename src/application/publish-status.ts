@@ -2,9 +2,11 @@ import type { Alert } from "../domain/entities/alert.ts";
 import type { StatusSnapshot } from "../domain/entities/status-snapshot.ts";
 import type { AlertNotifierPort } from "../domain/ports/alerts.ts";
 import type { LoggerPort } from "../domain/ports/logger.ts";
+import type { PanelImagePort } from "../domain/ports/panel-image.ts";
 import type { StateStorePort } from "../domain/ports/state-store.ts";
 import type { StatusPublisherPort } from "../domain/ports/status-publisher.ts";
 import type { StatusRendererPort } from "../domain/ports/status-renderer.ts";
+import type { StatusView } from "../domain/entities/status-view.ts";
 import type { Level } from "../domain/services/thresholds.ts";
 import type { AlertChecker } from "./check-alerts.ts";
 
@@ -25,6 +27,7 @@ export interface StatusLoopDeps {
   channelIds: string[];
   collect: () => Promise<StatusSnapshot>;
   renderer: StatusRendererPort;
+  imageRenderer?: PanelImagePort | null;
   publisher: StatusPublisherPort;
   store: StateStorePort;
   logger: LoggerPort;
@@ -122,7 +125,7 @@ export class StatusLoop {
 
     try {
       const snapshot = await this.deps.collect();
-      const view = this.deps.renderer.render(snapshot);
+      const view = await this.buildView(snapshot);
       result.level = view.level;
 
       const failures: string[] = [];
@@ -156,6 +159,20 @@ export class StatusLoop {
     this.lastRunResult = result;
     this.deps.onRun?.(result);
     return result;
+  }
+
+  private async buildView(snapshot: StatusSnapshot): Promise<StatusView> {
+    const view = this.deps.renderer.render(snapshot);
+    const { imageRenderer } = this.deps;
+    if (!imageRenderer) return view;
+
+    try {
+      return { ...view, image: await imageRenderer.render(snapshot) };
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.deps.logger.error(`no se ha podido renderizar la imagen del panel: ${detail}`);
+      return view;
+    }
   }
 
   private async dispatchAlerts(snapshot: StatusSnapshot): Promise<void> {

@@ -20,6 +20,8 @@ import {
   createDiscordPublisher,
 } from "./infrastructure/discord/publisher.ts";
 import { createStatusRenderer } from "./infrastructure/discord/status-view.ts";
+import { createPanelImageRenderer } from "./infrastructure/image/status-image.ts";
+import type { StatusPanelOptions } from "./domain/services/status-panel.ts";
 import { createFail2banClient } from "./infrastructure/fail2ban/client.ts";
 import { createWebsiteProbePort } from "./infrastructure/http/website-probe.ts";
 import { createSystemMetricsPort } from "./infrastructure/metrics/system-information.ts";
@@ -37,7 +39,7 @@ export async function main(): Promise<void> {
   let inventory;
   try {
     app = loadAppConfig();
-    inventory = loadInventory(app.inventoryPath);
+    inventory = loadInventory(app.inventoryPath, { image: app.statusLayout === "image" });
   } catch (error) {
     if (error instanceof ConfigError) {
       console.error(`configuracion invalida: ${error.message}`);
@@ -73,13 +75,22 @@ export async function main(): Promise<void> {
   });
   const botStatus = createBotStatusPort(client);
 
-  const renderer = createStatusRenderer({
+  const panelOptions: StatusPanelOptions = {
     display: inventory.display,
     resources: inventory.resources,
     thresholds: inventory.alerts.thresholds,
     updateIntervalSeconds: app.updateIntervalSeconds,
     version: VERSION,
-  });
+  };
+  const renderer = createStatusRenderer(panelOptions);
+  const imageRenderer =
+    app.statusLayout === "image" && inventory.display.image !== null
+      ? createPanelImageRenderer({
+          panel: panelOptions,
+          image: inventory.display.image,
+          colors: inventory.display.colors,
+        })
+      : null;
   const publisher = createDiscordPublisher(resolver, logger);
 
 
@@ -97,6 +108,7 @@ export async function main(): Promise<void> {
     channelIds,
     collect,
     renderer,
+    imageRenderer,
     publisher,
     store,
     logger,

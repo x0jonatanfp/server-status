@@ -1,9 +1,10 @@
-import type {
-  Channel,
-  Client,
-  MessageCreateOptions,
-  MessageEditOptions,
-  SendableChannels,
+import {
+  AttachmentBuilder,
+  type Channel,
+  type Client,
+  type MessageCreateOptions,
+  type MessageEditOptions,
+  type SendableChannels,
 } from "discord.js";
 
 import type { Alert } from "../../domain/entities/alert.ts";
@@ -78,11 +79,17 @@ export function createDiscordPublisher(
       }
 
       const { components, flags } = toComponents(view);
+      const files =
+        view.image === undefined
+          ? []
+          : [new AttachmentBuilder(view.image.png, { name: view.image.fileName })];
 
       if (existingMessageId !== null) {
         try {
           const message = await channel.messages.fetch(existingMessageId);
-          await message.edit({ components, flags });
+          const payload: MessageEditOptions = { components, flags, attachments: [] };
+          if (files.length > 0) payload.files = files;
+          await message.edit(payload);
           return { messageId: existingMessageId, created: false };
         } catch (error) {
           if (!isUnknownMessage(error)) throw error;
@@ -90,7 +97,9 @@ export function createDiscordPublisher(
         }
       }
 
-      const sent = await channel.send({ components, flags });
+      const payload: MessageCreateOptions = { components, flags };
+      if (files.length > 0) payload.files = files;
+      const sent = await channel.send(payload);
       return { messageId: sent.id, created: true };
     },
   };

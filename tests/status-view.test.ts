@@ -47,6 +47,7 @@ const DISPLAY: DisplaySettings = {
   showPing: true,
   progressBarBlocks: 10,
   colors: { ok: "#00FF41", warning: "#FFAA00", critical: "#FF0040", info: "#A159FF" },
+  image: null,
 };
 
 const THRESHOLDS: Record<MetricKey, MetricThreshold> = {

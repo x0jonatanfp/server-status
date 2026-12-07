@@ -30,6 +30,10 @@ export interface ActivityConfig {
   url: string | null;
 }
 
+export type StatusLayout = "text" | "image";
+
+export const STATUS_LAYOUTS: readonly StatusLayout[] = ["text", "image"];
+
 export interface AppConfig {
   discordToken: string;
   botDisplayName: string;
@@ -39,6 +43,7 @@ export interface AppConfig {
   guildId: string | null;
   requiredRoles: string[];
   updateIntervalSeconds: number;
+  statusLayout: StatusLayout;
   httpTimeoutMs: number;
   statePath: string;
   inventoryPath: string;
@@ -149,6 +154,12 @@ export function parseRequiredRoles(raw: string | undefined): string[] {
   return [...new Set(roles)];
 }
 
+function parseStatusLayout(raw: string | undefined): StatusLayout {
+  if (raw === undefined) return "text";
+  const found = STATUS_LAYOUTS.find((layout) => layout === raw.toLowerCase());
+  return found ?? fail(`STATUS_LAYOUT debe ser uno de: ${STATUS_LAYOUTS.join(", ")}`);
+}
+
 function parseActivityType(raw: string | undefined): ActivityTypeName {
   if (raw === undefined) return "Custom";
   const found = ACTIVITY_TYPE_NAMES.find((name) => name.toLowerCase() === raw.toLowerCase());
@@ -173,6 +184,7 @@ export function parseAppConfig(env: Record<string, string | undefined>): AppConf
       min: 10,
       max: 86_400,
     }),
+    statusLayout: parseStatusLayout(readEnv(env, "STATUS_LAYOUT")),
     httpTimeoutMs: intEnv(env, "HTTP_TIMEOUT_MS", DEFAULT_HTTP_TIMEOUT_MS, { min: 100 }),
     statePath: optionalEnv(env, "STATE_PATH") ?? DEFAULT_STATE_PATH,
     inventoryPath: optionalEnv(env, "INVENTORY_PATH") ?? DEFAULT_INVENTORY_PATH,

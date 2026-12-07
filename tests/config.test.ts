@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { load as loadYaml } from "js-yaml";
 import { afterAll, describe, expect, it } from "vitest";
 
 import type { Inventory } from "../src/domain/entities/inventory.ts";
@@ -216,6 +217,7 @@ describe("loadAppConfig + loadInventory", () => {
       showPing: true,
       progressBarBlocks: 10,
       colors: { ok: "#00FF41", warning: "#FFAA00", critical: "#FF0040", info: "#A159FF" },
+      image: null,
     });
     expect(inventory.alerts.cooldownMinutes).toBe(30);
     expect(inventory.alerts.thresholds.ping_ms).toEqual({ warn: 100, crit: 500 });
@@ -341,5 +343,166 @@ describe("parseRequiredRoles", () => {
   it("devuelve una lista vacia si no hay roles", () => {
     expect(parseRequiredRoles(undefined)).toEqual([]);
     expect(parseRequiredRoles("  ")).toEqual([]);
+  });
+});
+
+describe("STATUS_LAYOUT", () => {
+  const base = { DISCORD_TOKEN: "token", STATUS_CHANNEL_IDS: "111111111111111111" };
+
+  it("por defecto publica el panel de texto de siempre", () => {
+    expect(parseAppConfig(base).statusLayout).toBe("text");
+  });
+
+  it("acepta image, sin distinguir mayusculas", () => {
+    expect(parseAppConfig({ ...base, STATUS_LAYOUT: "image" }).statusLayout).toBe("image");
+    expect(parseAppConfig({ ...base, STATUS_LAYOUT: " IMAGE " }).statusLayout).toBe("image");
+  });
+
+  it("aborta con cualquier otro valor", () => {
+    expect(() => parseAppConfig({ ...base, STATUS_LAYOUT: "png" })).toThrowError(/STATUS_LAYOUT/);
+    expect(() => parseAppConfig({ ...base, STATUS_LAYOUT: "true" })).toThrowError(ConfigError);
+  });
+});
+
+describe("display.image", () => {
+  const BASE = "services:\n  - group: A\n    units: [a]\n";
+
+  function parseImage(yaml: string): Inventory {
+    return parseInventory(loadYaml(`${BASE}display:\n  image:\n${yaml}`), "inventory.yaml", {
+      image: true,
+    });
+  }
+
+  const FONTS = [
+    "    fonts:",
+    "      sans: a.ttf",
+    "      sans_bold: b.ttf",
+    "      mono: c.ttf",
+  ].join("\n");
+
+  it("en modo texto se ignora, aunque este mal puesto", () => {
+    const inventory = parseInventory(
+      {
+        services: [{ group: "A", units: ["a"] }],
+        display: { image: { title: "Panel", theme: { ok: "verde" } } },
+      },
+      "inventory.yaml",
+    );
+
+    expect(inventory.display.image).toBeNull();
+  });
+
+  it("en modo imagen es obligatorio", () => {
+    expect(() =>
+      parseInventory({ services: [{ group: "A", units: ["a"] }] }, "inventory.yaml", {
+        image: true,
+      }),
+    ).toThrowError(/display\.image es obligatorio/);
+    expect(() =>
+      parseInventory(
+        { services: [{ group: "A", units: ["a"] }], display: {} },
+        "inventory.yaml",
+        { image: true },
+      ),
+    ).toThrowError(/display\.image es obligatorio/);
+  });
+
+  it("aplica el tema neutro y el ancho por defecto", () => {
+    const inventory = parseImage(["    title: Panel", FONTS].join("\n"));
+
+    expect(inventory.display.image).toEqual({
+      title: "Panel",
+      subtitle: null,
+      logo: null,
+      fonts: { sans: "a.ttf", sansBold: "b.ttf", mono: "c.ttf" },
+      theme: {
+        background: "#0e0e12",
+        text: "#f3f3f5",
+        muted: "#a5a5b0",
+        faint: "#77777f",
+        line: "#24242c",
+        ok: "#34d399",
+        highlight: "#a78bfa",
+        barGradient: ["#6366f1", "#a78bfa", "#ec4899"],
+      },
+      width: 640,
+    });
+  });
+
+  it("lee subtitle, logo, tema y ancho personalizados", () => {
+    const inventory = parseImage(
+      [
+        "    title: Panel",
+        "    subtitle: example.com",
+        "    logo: logo.svg",
+        FONTS,
+        "    theme:",
+        '      ok: "#000000"',
+        '      line: "#ffffff1a"',
+        '      bar_gradient: ["#000000", "#ffffff"]',
+        "    width: 800",
+      ].join("\n"),
+    );
+
+    const image = inventory.display.image;
+    expect(image?.subtitle).toBe("example.com");
+    expect(image?.logo).toBe("logo.svg");
+    expect(image?.width).toBe(800);
+    expect(image?.theme.ok).toBe("#000000");
+    expect(image?.theme.line).toBe("#ffffff1a");
+    expect(image?.theme.barGradient).toEqual(["#000000", "#ffffff"]);
+  });
+
+  it("aborta con colores, fuentes, logo, ancho o claves invalidas", () => {
+    const cases: Array<[string, RegExp]> = [
+      [`    title: Panel\n${FONTS}\n    theme:\n      ok: "verde"`, /theme\.ok debe ser un color hex/],
+      [`    title: Panel\n${FONTS}\n    theme:\n      bar_gradient: ["#000000"]`, /2 o 3 colores/],
+      ["    title: Panel\n    fonts:\n      sans: a.ttf\n      sans_bold: b.ttf", /fonts\.mono/],
+      [
+        "    title: Panel\n    fonts:\n      sans: a.woff2\n      sans_bold: b.ttf\n      mono: c.ttf",
+        /fonts\.sans debe ser \.ttf o \.otf/,
+      ],
+      [`    title: Panel\n    logo: logo.gif\n${FONTS}`, /logo debe ser \.svg o \.png/],
+      [`    title: Panel\n${FONTS}\n    width: 100`, /width debe ser >= 320/],
+      ["    fonts:\n      sans: a.ttf\n      sans_bold: b.ttf\n      mono: c.ttf", /image\.title/],
+      [`    title: Panel\n${FONTS}\n    color: "#000000"`, /color no es una clave conocida/],
+    ];
+
+    for (const [yaml, expected] of cases) {
+      expect(() => parseImage(yaml), yaml).toThrowError(expected);
+    }
+  });
+
+  it("resuelve el logo y las fuentes contra el directorio del inventario", () => {
+    const dir = makeProject({ env: MINIMAL_ENV });
+    copyFileSync(
+      join(process.cwd(), "tests/fixtures/fonts/LiberationSans-Regular.ttf"),
+      join(dir, "font.ttf"),
+    );
+    writeFileSync(join(dir, "logo.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>");
+    writeFileSync(
+      join(dir, "inventory.yaml"),
+      `${BASE}display:\n  image:\n    title: Panel\n    logo: logo.svg\n    fonts:\n      sans: font.ttf\n      sans_bold: font.ttf\n      mono: font.ttf\n`,
+    );
+
+    const inventory = loadInventory(join(dir, "inventory.yaml"), { image: true });
+    const image = inventory.display.image;
+
+    expect(image?.logo).toBe(join(dir, "logo.svg"));
+    expect(image?.fonts.sans).toBe(join(dir, "font.ttf"));
+    expect(image?.fonts.sansBold).toBe(join(dir, "font.ttf"));
+    expect(image?.fonts.mono).toBe(join(dir, "font.ttf"));
+  });
+
+  it("aborta si el fichero de una fuente o del logo no existe", () => {
+    const dir = makeProject({ env: MINIMAL_ENV });
+    writeFileSync(
+      join(dir, "inventory.yaml"),
+      `${BASE}display:\n  image:\n    title: Panel\n    fonts:\n      sans: no-existe.ttf\n      sans_bold: no-existe.ttf\n      mono: no-existe.ttf\n`,
+    );
+
+    expect(() => loadInventory(join(dir, "inventory.yaml"), { image: true })).toThrowError(
+      /no existe el fichero/,
+    );
   });
 });

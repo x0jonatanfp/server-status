@@ -49,12 +49,39 @@ export interface DisplayColors {
   info: string;
 }
 
+export interface ImageFonts {
+  sans: string;
+  sansBold: string;
+  mono: string;
+}
+
+export interface ImageTheme {
+  background: string;
+  text: string;
+  muted: string;
+  faint: string;
+  line: string;
+  ok: string;
+  highlight: string;
+  barGradient: string[];
+}
+
+export interface ImageDisplaySettings {
+  title: string;
+  subtitle: string | null;
+  logo: string | null;
+  fonts: ImageFonts;
+  theme: ImageTheme;
+  width: number;
+}
+
 export interface DisplaySettings {
   showGroups: boolean;
   showFail2banBreakdown: boolean;
   showPing: boolean;
   progressBarBlocks: number;
   colors: DisplayColors;
+  image: ImageDisplaySettings | null;
 }
 
 export type MetricKey = "cpu_percent" | "memory_percent" | "disk_percent" | "ping_ms";

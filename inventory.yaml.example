@@ -97,6 +97,33 @@ display:
     critical: "#FF0040"
     # Acento de los mensajes de ayuda (/help-unban), que no tienen nivel.
     info: "#A159FF"
+  # Panel en imagen. Solo se lee y se valida con STATUS_LAYOUT=image; con el
+  # formato de texto se ignora. Las rutas relativas se resuelven contra este
+  # fichero y los ficheros tienen que existir al arrancar.
+  image:
+    # Texto de la cabecera (tambien vale como nombre del panel).
+    title: ServerStatus
+    # Etiqueta pequena encima del titulo (opcional).
+    subtitle: example.com
+    # Logo de la cabecera, SVG o PNG (opcional).
+    # logo: docs/logo.svg
+    # Fuentes TTF u OTF: satori no lee woff2.
+    fonts:
+      sans: /usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf
+      sans_bold: /usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf
+      mono: /usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf
+    # Colores del panel. Estos son los de por defecto: #RRGGBB o #RRGGBBAA.
+    theme:
+      background: "#0e0e12"
+      text: "#f3f3f5"
+      muted: "#a5a5b0"
+      faint: "#77777f"
+      line: "#24242c"
+      ok: "#34d399"
+      highlight: "#a78bfa"
+      bar_gradient: ["#6366f1", "#a78bfa", "#ec4899"]
+    # Ancho en px del panel (320-1600). La imagen se genera al doble (2x).
+    width: 640
 
 # Umbrales de alerta. El cooldown evita repetir la misma alerta en cada ciclo.
 alerts:

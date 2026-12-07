@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, isAbsolute, resolve } from "node:path";
 
 import { load as loadYaml } from "js-yaml";
 
@@ -8,6 +9,9 @@ import type {
   DisplayColors,
   DisplaySettings,
   GpuResourceSettings,
+  ImageDisplaySettings,
+  ImageFonts,
+  ImageTheme,
   Inventory,
   MetricKey,
   MetricThreshold,
@@ -42,7 +46,34 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   showPing: true,
   progressBarBlocks: 10,
   colors: { ok: "#00FF41", warning: "#FFAA00", critical: "#FF0040", info: "#A159FF" },
+  image: null,
 };
+
+const DEFAULT_IMAGE_WIDTH = 640;
+
+const DEFAULT_IMAGE_THEME: ImageTheme = {
+  background: "#0e0e12",
+  text: "#f3f3f5",
+  muted: "#a5a5b0",
+  faint: "#77777f",
+  line: "#24242c",
+  ok: "#34d399",
+  highlight: "#a78bfa",
+  barGradient: ["#6366f1", "#a78bfa", "#ec4899"],
+};
+
+const IMAGE_THEME_KEYS = [
+  "background",
+  "text",
+  "muted",
+  "faint",
+  "line",
+  "ok",
+  "highlight",
+  "bar_gradient",
+] as const;
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 
 function defaultResources(): ResourceSettings {
   return {
@@ -241,14 +272,101 @@ function parseColors(value: unknown): DisplayColors {
   return colors;
 }
 
-function parseDisplay(value: unknown): DisplaySettings {
+function expectHexColor(value: unknown, path: string): string {
+  const color = expectString(value, path);
+  if (!HEX_COLOR.test(color)) {
+    fail(`${path} debe ser un color hex #RRGGBB o #RRGGBBAA (recibido: ${JSON.stringify(color)})`);
+  }
+  return color;
+}
+
+function expectImageFile(value: unknown, path: string, extensions: readonly string[]): string {
+  const file = expectString(value, path);
+  const lower = file.toLowerCase();
+  if (!extensions.some((extension) => lower.endsWith(extension))) {
+    fail(`${path} debe ser ${extensions.join(" o ")} (recibido: ${JSON.stringify(file)})`);
+  }
+  return file;
+}
+
+function parseImageFonts(value: unknown): ImageFonts {
+  const object = expectObject(value, "inventory.display.image.fonts");
+  expectKnownKeys(object, ["sans", "sans_bold", "mono"], "inventory.display.image.fonts");
+  const fonts: ImageFonts = {
+    sans: expectImageFile(object["sans"], "inventory.display.image.fonts.sans", [".ttf", ".otf"]),
+    sansBold: expectImageFile(object["sans_bold"], "inventory.display.image.fonts.sans_bold", [
+      ".ttf",
+      ".otf",
+    ]),
+    mono: expectImageFile(object["mono"], "inventory.display.image.fonts.mono", [".ttf", ".otf"]),
+  };
+  return fonts;
+}
+
+function parseImageTheme(value: unknown): ImageTheme {
+  const object = expectObject(value, "inventory.display.image.theme");
+  expectKnownKeys(object, IMAGE_THEME_KEYS, "inventory.display.image.theme");
+
+  const theme: ImageTheme = { ...DEFAULT_IMAGE_THEME, barGradient: [...DEFAULT_IMAGE_THEME.barGradient] };
+  for (const key of ["background", "text", "muted", "faint", "line", "ok", "highlight"] as const) {
+    if (object[key] === undefined) continue;
+    theme[key] = expectHexColor(object[key], `inventory.display.image.theme.${key}`);
+  }
+  if (object["bar_gradient"] !== undefined) {
+    const gradient = expectArray(object["bar_gradient"], "inventory.display.image.theme.bar_gradient");
+    if (gradient.length < 2 || gradient.length > 3) {
+      fail("inventory.display.image.theme.bar_gradient debe tener 2 o 3 colores");
+    }
+    theme.barGradient = gradient.map((entry, index) =>
+      expectHexColor(entry, `inventory.display.image.theme.bar_gradient[${index}]`),
+    );
+  }
+  return theme;
+}
+
+function parseImageDisplay(value: unknown): ImageDisplaySettings {
+  const path = "inventory.display.image";
   if (value === undefined) {
+    fail(`${path} es obligatorio con STATUS_LAYOUT=image`);
+  }
+  const object = expectObject(value, path);
+  expectKnownKeys(object, ["title", "subtitle", "logo", "fonts", "theme", "width"], path);
+
+  return {
+    title: expectString(object["title"], `${path}.title`),
+    subtitle:
+      object["subtitle"] === undefined || object["subtitle"] === null
+        ? null
+        : expectString(object["subtitle"], `${path}.subtitle`),
+    logo:
+      object["logo"] === undefined || object["logo"] === null
+        ? null
+        : expectImageFile(object["logo"], `${path}.logo`, [".svg", ".png"]),
+    fonts: parseImageFonts(object["fonts"]),
+    theme: object["theme"] === undefined ? { ...DEFAULT_IMAGE_THEME, barGradient: [...DEFAULT_IMAGE_THEME.barGradient] } : parseImageTheme(object["theme"]),
+    width:
+      object["width"] === undefined
+        ? DEFAULT_IMAGE_WIDTH
+        : expectNumber(object["width"], `${path}.width`, { min: 320, max: 1600 }),
+  };
+}
+
+function parseDisplay(value: unknown, imageEnabled: boolean): DisplaySettings {
+  if (value === undefined) {
+    if (imageEnabled) fail("inventory.display.image es obligatorio con STATUS_LAYOUT=image");
     return { ...DEFAULT_DISPLAY, colors: { ...DEFAULT_DISPLAY.colors } };
   }
   const object = expectObject(value, "inventory.display");
   expectKnownKeys(
     object,
-    ["show_groups", "show_fail2ban_breakdown", "show_ping", "progress_bar_blocks", "colors"],
+    [
+      "show_groups",
+      "show_fail2ban_breakdown",
+      "show_ping",
+      "progress_bar_blocks",
+      "colors",
+      "image",
+    ],
     "inventory.display",
   );
 
@@ -277,6 +395,7 @@ function parseDisplay(value: unknown): DisplaySettings {
             { min: 1, max: 10 },
           ),
     colors: object["colors"] === undefined ? { ...DEFAULT_DISPLAY.colors } : parseColors(object["colors"]),
+    image: imageEnabled ? parseImageDisplay(object["image"]) : null,
   };
 }
 
@@ -336,7 +455,15 @@ function validateTemperatureLinks(inventory: Inventory, source: string): void {
   }
 }
 
-export function parseInventory(raw: unknown, source = "inventory.yaml"): Inventory {
+export interface ParseInventoryOptions {
+  image?: boolean;
+}
+
+export function parseInventory(
+  raw: unknown,
+  source = "inventory.yaml",
+  options: ParseInventoryOptions = {},
+): Inventory {
   const object = expectObject(raw, source);
   expectKnownKeys(object, KNOWN_TOP_LEVEL_KEYS, source);
   if (object["services"] === undefined) {
@@ -348,14 +475,44 @@ export function parseInventory(raw: unknown, source = "inventory.yaml"): Invento
     temperatures:
       object["temperatures"] === undefined ? [] : parseTemperatures(object["temperatures"]),
     resources: parseResources(object["resources"]),
-    display: parseDisplay(object["display"]),
+    display: parseDisplay(object["display"], options.image === true),
     alerts: parseAlerts(object["alerts"]),
   };
   validateTemperatureLinks(inventory, source);
   return inventory;
 }
 
-export function loadInventory(path: string): Inventory {
+function resolveImageAsset(value: string, baseDir: string, path: string): string {
+  const absolutePath = isAbsolute(value) ? value : resolve(baseDir, value);
+  if (!existsSync(absolutePath)) {
+    fail(`${path}: no existe el fichero ${absolutePath}`);
+  }
+  return absolutePath;
+}
+
+function resolveImagePaths(image: ImageDisplaySettings, baseDir: string): ImageDisplaySettings {
+  return {
+    ...image,
+    fonts: {
+      sans: resolveImageAsset(image.fonts.sans, baseDir, "inventory.display.image.fonts.sans"),
+      sansBold: resolveImageAsset(
+        image.fonts.sansBold,
+        baseDir,
+        "inventory.display.image.fonts.sans_bold",
+      ),
+      mono: resolveImageAsset(image.fonts.mono, baseDir, "inventory.display.image.fonts.mono"),
+    },
+    logo:
+      image.logo === null
+        ? null
+        : resolveImageAsset(image.logo, baseDir, "inventory.display.image.logo"),
+  };
+}
+
+export function loadInventory(
+  path: string,
+  options: ParseInventoryOptions = {},
+): Inventory {
   let content: string;
   try {
     content = readFileSync(path, "utf8");
@@ -375,5 +532,9 @@ export function loadInventory(path: string): Inventory {
   if (parsed === null || parsed === undefined) {
     fail(`${path} esta vacio`);
   }
-  return parseInventory(parsed, path);
+  const inventory = parseInventory(parsed, path, options);
+  if (inventory.display.image !== null) {
+    inventory.display.image = resolveImagePaths(inventory.display.image, dirname(path));
+  }
+  return inventory;
 }

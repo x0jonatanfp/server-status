@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
-    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/index.js --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/index.js --banner:js=\"import{createRequire as __serverStatusCreateRequire}from'module';const require=__serverStatusCreateRequire(import.meta.url);\" && cp node_modules/@resvg/resvg-wasm/index_bg.wasm dist/index_bg.wasm",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -24,9 +24,11 @@
     "logs": "journalctl -u server-status.service -n 50 -f"
   },
   "dependencies": {
+    "@resvg/resvg-wasm": "^2.6.2",
     "discord.js": "^14.27.0",
     "dotenv": "^17.4.2",
     "js-yaml": "^5.4.2",
+    "satori": "^0.64.3",
     "systeminformation": "^5.33.16",
     "winston": "^3.19.0"
   },
