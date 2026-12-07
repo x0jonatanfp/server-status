@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.1.0](https://github.com/x0jonatanfp/server-status/compare/v2.0.1...v2.1.0) (2026-12-07)
+
+### Features
+
+* agrupa y ordena los servicios en el panel de imagen ([a19e16e](https://github.com/x0jonatanfp/server-status/commit/a19e16eb2da4c936f417ba5d514d9ac576daafd8))
+* añade el panel de estado como imagen con STATUS_LAYOUT ([9126a45](https://github.com/x0jonatanfp/server-status/commit/9126a4567167aa59b73ae4aceaea589fd1156537))
+
 ## [2.0.1](https://github.com/x0jonatanfp/server-status/compare/v2.0.0...v2.0.1) (2026-11-28)
 
 ### Bug Fixes
