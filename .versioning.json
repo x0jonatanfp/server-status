@@ -1,0 +1,5 @@
+{
+  "packages": [
+    { "name": "server-status", "path": ".", "tagPrefix": "v", "versionFiles": ["package.json"] }
+  ]
+}

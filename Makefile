@@ -46,7 +46,7 @@ install:
 	sudo systemctl daemon-reload
 	sudo systemctl enable $(SERVICE).service
 
-deploy: release build
+deploy: check-clean build
 	rsync -av --delete dist/ $(DEST)/dist/
 	cp package.json inventory.yaml $(DEST)/
 	test -f $(DEST)/.env || { echo "falta $(DEST)/.env"; exit 1; }
@@ -62,13 +62,7 @@ status:
 logs:
 	journalctl -u $(SERVICE).service -n 50 -f
 
-CATV := npx -y commit-and-tag-version@13.3.0
-
-.PHONY: check-clean release
+.PHONY: check-clean
 
 check-clean:
 	@test -z "$$(git status --porcelain)" || { echo "ERROR: hay cambios sin commitear; commitea antes de desplegar"; exit 1; }
-
-release: check-clean
-	$(CATV)
-	git push --follow-tags
