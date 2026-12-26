@@ -364,7 +364,7 @@ describe("renderStatusView", () => {
       "auth-service",
       "telegram-connector",
       "instagram-connector",
-      "mail-relay",
+      "form-mailer",
       "void-agent",
       "f2b_private_bot",
       "server-status",
