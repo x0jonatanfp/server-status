@@ -58,7 +58,7 @@ Flow: `StatusLoop` → `collectStatus` (ports) → `renderer` → `publisher` (e
 - Package manager: **pnpm** (`pnpm-lock.yaml`, `pnpm-workspace.yaml`).
 - Imports with the `.ts` extension (`allowImportingTsExtensions` in `tsconfig.json`, `noEmit`). Note: in other repos of the group it is `.js`; here it is `.ts`.
 - Code and names in English. Comments and docstrings in Spanish, explaining the why (this is how the current code is written).
-- **Version:** every commit is a version and carries its own number in `package.json`. The message ends with `Version: minor` (something new, or a piece removed: second number) or `Version: patch` (anything else: third number). The first number only changes by hand. `.versioning.json` declares the package and the maintainer's tool writes the number before each commit: never edit it by hand. `src/infrastructure/config/version.ts` reads it from there; check that file if a change touches it.
+- **Version:** every commit is a version and carries its own number in `package.json`. Something new, or a piece removed, raises the second number; anything else raises the third. The commit message does not mention the version. The first number only changes on request. `.versioning.json` declares the package and the maintainer's tool writes the number before each commit: never edit it by hand. `src/infrastructure/config/version.ts` reads it from there; check that file if a change touches it.
 - Configuration: `.env` (not versioned) based on `.env.example`; `inventory.yaml` (not versioned) based on `inventory.yaml.example`. Both abort startup if they are invalid.
 
 ## Decisions and pitfalls
