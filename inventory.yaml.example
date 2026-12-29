@@ -16,11 +16,14 @@ websites:
 # grupos se pintan en el orden de esta lista: en el panel de imagen siempre se
 # muestran (con sus activos/total y las unidades en orden alfabetico) y en el de
 # texto dependen de display.show_groups.
+# `units` son unidades del sistema; `user_units`, las de `systemctl --user` de la
+# cuenta con la que corre el bot. Cada grupo lleva una de las dos o ambas.
 services:
   - group: Infra
     units: [nginx, fail2ban, postgresql@16-main, redis-server]
   - group: Apps
     units: [my-app]
+    # user_units: [my-agent]
   - group: Bots
     units: [server-status]
 

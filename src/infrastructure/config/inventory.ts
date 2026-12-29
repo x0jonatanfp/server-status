@@ -126,17 +126,25 @@ function parseWebsites(value: unknown): WebsiteTarget[] {
   });
 }
 
+function parseUnits(value: unknown, path: string): string[] {
+  const units = expectArray(value, path).map((unit, i) => expectString(unit, `${path}[${i}]`));
+  if (units.length === 0) fail(`${path} no puede estar vacio`);
+  return units;
+}
+
 function parseServices(value: unknown): ServiceGroup[] {
   const groups = expectArray(value, "inventory.services").map((entry, i) => {
     const path = `inventory.services[${i}]`;
     const object = expectObject(entry, path);
-    expectKnownKeys(object, ["group", "units"], path);
+    expectKnownKeys(object, ["group", "units", "user_units"], path);
     const group = expectString(object["group"], `${path}.group`);
-    const units = expectArray(object["units"], `${path}.units`).map((unit, j) =>
-      expectString(unit, `${path}.units[${j}]`),
-    );
-    if (units.length === 0) fail(`${path}.units no puede estar vacio`);
-    return { group, units };
+    if (object["user_units"] === undefined) {
+      return { group, units: parseUnits(object["units"], `${path}.units`) };
+    }
+    const userUnits = parseUnits(object["user_units"], `${path}.user_units`);
+    const units =
+      object["units"] === undefined ? [] : parseUnits(object["units"], `${path}.units`);
+    return { group, units, userUnits };
   });
   if (groups.length === 0) fail("inventory.services no puede estar vacio");
   return groups;

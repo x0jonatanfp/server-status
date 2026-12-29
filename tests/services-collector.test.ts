@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ServiceGroup } from "../src/domain/entities/inventory.ts";
 import type { ExecFileFn } from "../src/infrastructure/exec.ts";
@@ -33,6 +33,10 @@ const GROUPS: ServiceGroup[] = [
   { group: "Infra", units: ["nginx", "fail2ban", "redis-server", "no-such-unit-xyz"] },
   { group: "Apps", units: ["nginx"] },
 ];
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("createServiceStatusPort", () => {
   it("agrupa las unidades del inventario y traduce su estado", async () => {
@@ -104,6 +108,66 @@ describe("createServiceStatusPort", () => {
     }).collect();
 
     expect(groups[0]?.units[0]?.state).toBe("unknown");
+  });
+
+  it("consulta las unidades de usuario en su propio gestor", async () => {
+    const exec: ExecFileFn = async (_file, args) => ({
+      stdout: args.includes("--user")
+        ? "Id=my-agent.service\nLoadState=loaded\nActiveState=active\n"
+        : "Id=nginx.service\nLoadState=loaded\nActiveState=active\n\nId=my-agent.service\nLoadState=not-found\nActiveState=inactive\n",
+    });
+
+    const groups = await createServiceStatusPort({
+      groups: [
+        { group: "Apps", units: ["nginx"], userUnits: ["my-agent"] },
+        { group: "Sistema", units: ["my-agent"] },
+      ],
+      exec,
+    }).collect();
+
+    expect(groups[0]?.units).toEqual([
+      { unit: "nginx", state: "active" },
+      { unit: "my-agent", state: "active" },
+    ]);
+    expect(groups[1]?.units).toEqual([{ unit: "my-agent", state: "unknown" }]);
+  });
+
+  it("mantiene las unidades del sistema si falla el gestor de usuario", async () => {
+    const exec: ExecFileFn = async (_file, args) => {
+      if (args.includes("--user")) throw new Error("sin bus de usuario");
+      return { stdout: "Id=nginx.service\nLoadState=loaded\nActiveState=active\n" };
+    };
+
+    const groups = await createServiceStatusPort({
+      groups: [{ group: "Apps", units: ["nginx"], userUnits: ["my-agent"] }],
+      exec,
+    }).collect();
+
+    expect(groups[0]?.units).toEqual([
+      { unit: "nginx", state: "active" },
+      { unit: "my-agent", state: "unknown" },
+    ]);
+  });
+
+  it.each([
+    { runtimeDir: undefined, expected: `/run/user/${process.getuid?.()}` },
+    { runtimeDir: "/run/custom", expected: "/run/custom" },
+  ])("usa $expected como XDG_RUNTIME_DIR", async ({ runtimeDir, expected }) => {
+    vi.stubEnv("XDG_RUNTIME_DIR", runtimeDir);
+    const calls: Array<{ args: string[]; runtimeDir: string | undefined }> = [];
+    const exec: ExecFileFn = async (_file, args, options) => {
+      calls.push({ args, runtimeDir: options.env?.["XDG_RUNTIME_DIR"] });
+      return { stdout: "" };
+    };
+
+    await createServiceStatusPort({
+      groups: [{ group: "Apps", units: [], userUnits: ["my-agent"] }],
+      exec,
+    }).collect();
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.args.slice(0, 2)).toEqual(["--user", "show"]);
+    expect(calls[0]?.runtimeDir).toBe(expected);
   });
 
   it("no lanza con una lista de grupos vacia", async () => {

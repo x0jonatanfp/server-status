@@ -42,6 +42,8 @@ interface SystemctlSetup {
   timeoutMs: number;
 }
 
+type UnitScope = "system" | "user";
+
 interface UnitInfo {
   loadState: string;
   activeState: string;
@@ -51,14 +53,24 @@ async function collectServices(
   groups: ServiceGroup[],
   setup: SystemctlSetup,
 ): Promise<ServiceGroupStatus[]> {
-  const units = [...new Set(groups.flatMap((group) => group.units))];
-  if (units.length === 0) return [];
-
-  const info = await showUnits(units, setup);
+  const [system, user] = await Promise.all([
+    showUnits(groups.flatMap((group) => group.units), "system", setup),
+    showUnits(groups.flatMap((group) => group.userUnits ?? []), "user", setup),
+  ]);
   return groups.map((group) => ({
     group: group.group,
-    units: group.units.map((unit) => ({ unit, state: stateOf(info.get(unit)) })),
+    units: [
+      ...group.units.map((unit) => ({ unit, state: stateOf(system.get(unit)) })),
+      ...(group.userUnits ?? []).map((unit) => ({ unit, state: stateOf(user.get(unit)) })),
+    ],
   }));
+}
+
+function userManagerEnv(): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    XDG_RUNTIME_DIR: process.env["XDG_RUNTIME_DIR"] ?? `/run/user/${process.getuid?.()}`,
+  };
 }
 
 function stateOf(info: UnitInfo | undefined): ServiceState {
@@ -70,18 +82,26 @@ function stateOf(info: UnitInfo | undefined): ServiceState {
 
 async function showUnits(
   units: string[],
+  scope: UnitScope,
   setup: SystemctlSetup,
 ): Promise<Map<string, UnitInfo>> {
-  const args = ["show", "-p", "Id,LoadState,ActiveState,SubState", "--", ...units];
+  const result = new Map<string, UnitInfo>();
+  if (units.length === 0) return result;
+
+  const show = ["show", "-p", "Id,LoadState,ActiveState,SubState", "--", ...new Set(units)];
+  const args = scope === "user" ? ["--user", ...show] : show;
+  const options = {
+    timeout: setup.timeoutMs,
+    ...(scope === "user" ? { env: userManagerEnv() } : {}),
+  };
 
   let stdout: string;
   try {
-    ({ stdout } = await setup.exec(setup.systemctlPath, args, { timeout: setup.timeoutMs }));
+    ({ stdout } = await setup.exec(setup.systemctlPath, args, options));
   } catch (error) {
     stdout = stdoutOf(error);
   }
 
-  const result = new Map<string, UnitInfo>();
   for (const block of stdout.split(/\n\s*\n/)) {
     const fields = new Map<string, string>();
     for (const line of block.split("\n")) {

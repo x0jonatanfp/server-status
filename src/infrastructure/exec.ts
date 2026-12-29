@@ -8,6 +8,7 @@ export interface ExecResult {
 export interface ExecFileOptions {
   timeout: number;
   input?: string;
+  env?: NodeJS.ProcessEnv;
 }
 
 export type ExecFileFn = (
@@ -21,7 +22,12 @@ export const defaultExec: ExecFileFn = (file, args, options) =>
     const child = execFile(
       file,
       args,
-      { timeout: options.timeout, maxBuffer: 1024 * 1024, encoding: "utf8" },
+      {
+        timeout: options.timeout,
+        maxBuffer: 1024 * 1024,
+        encoding: "utf8",
+        env: options.env ?? process.env,
+      },
       (error, stdout, stderr) => {
         if (error) {
           reject(Object.assign(error, { stdout, stderr }));

@@ -20,7 +20,8 @@ servicios systemd, webs y latencias, en un solo mensaje que se edita.**
 - Lee **temperaturas reales** de CPU, GPU, NVMe y discos SATA: por
   `/sys/class/hwmon` (sin privilegios) y `smartctl` para los SATA. Cada lectura
   viaja en la fila del recurso al que va enlazada.
-- Comprueba las **unidades systemd** y las **webs** que le digas, por HTTP.
+- Comprueba las **unidades systemd** (las del sistema y las del usuario del bot) y,
+  por HTTP, las **webs** que le digas.
 - Muestra el estado y la latencia del propio bot, y el resumen de fail2ban.
 - Avisa de **umbrales** (CPU, memoria, disco, ping y temperatura) con cooldown:
   al log del servicio, o a un canal de Discord si defines `ALERT_CHANNEL_ID`.
@@ -104,6 +105,9 @@ vez, la lista va en `STATUS_CHANNEL_IDS`.
   con sus umbrales, las filas de recursos del mensaje (CPU, GPU, RAM y
   volúmenes), qué bloques se muestran y los umbrales de alerta. Está comentado
   en `inventory.yaml.example`.
+
+En cada grupo de servicios, `units` son las unidades del sistema y `user_units`, las
+que gestiona `systemctl --user` en la cuenta con la que corre el bot.
 
 Con `STATUS_LAYOUT=image`, `display.image` es obligatorio: `title`, `subtitle` y
 `logo` (SVG o PNG) opcionales, las fuentes en `fonts` (`sans`, `sans_bold` y

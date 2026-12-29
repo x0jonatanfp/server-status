@@ -20,7 +20,8 @@ systemd services, websites and latencies, in a single message that is edited.**
 - Reads **real temperatures** from the CPU, GPU, NVMe and SATA disks: through
   `/sys/class/hwmon` (no privileges needed) and `smartctl` for the SATA disks. Each reading
   travels in the row of the resource it is linked to.
-- Checks the **systemd units** and the **websites** you specify, over HTTP.
+- Checks the **systemd units** you specify (system ones and those of the bot's own user) and
+  your **websites**, over HTTP.
 - Shows the status and latency of the bot itself, and the fail2ban summary.
 - Raises alerts for **thresholds** (CPU, memory, disk, ping and temperature) with a cooldown:
   to the service log, or to a Discord channel if you define `ALERT_CHANNEL_ID`.
@@ -104,6 +105,9 @@ once, the list goes in `STATUS_CHANNEL_IDS`.
   with their thresholds, the resource rows of the message (CPU, GPU, RAM and
   volumes), which blocks are shown and the alert thresholds. It is commented
   in `inventory.yaml.example`.
+
+In each service group, `units` lists system units and `user_units` lists units managed
+with `systemctl --user` by the account the bot runs as.
 
 With `STATUS_LAYOUT=image`, `display.image` is required: `title`, an optional
 `subtitle` and `logo` (SVG or PNG), the `fonts` (`sans`, `sans_bold` and `mono`,

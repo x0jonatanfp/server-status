@@ -60,6 +60,20 @@ describe("loadAppConfig + loadInventory", () => {
     expect(inventory.services).toEqual([{ group: "Infra", units: ["nginx", "fail2ban"] }]);
   });
 
+  it("lee las unidades de usuario, con o sin unidades del sistema", () => {
+    const inventory = parseInventory({
+      services: [
+        { group: "Apps", units: ["nginx"], user_units: ["my-agent"] },
+        { group: "Personal", user_units: ["my-agent"] },
+      ],
+    });
+
+    expect(inventory.services).toEqual([
+      { group: "Apps", units: ["nginx"], userUnits: ["my-agent"] },
+      { group: "Personal", units: [], userUnits: ["my-agent"] },
+    ]);
+  });
+
   it("aborta si falta DISCORD_TOKEN", () => {
     expect(() =>
       load({ env: "STATUS_CHANNEL_IDS=111111111111111111", inventory: MINIMAL_INVENTORY }),
@@ -156,6 +170,11 @@ describe("loadAppConfig + loadInventory", () => {
       ["websites: nope\nservices:\n  - group: A\n    units: [a]", /websites debe ser una lista/],
       ["services: []", /services no puede estar vacio/],
       ["services:\n  - group: A\n    units: []", /units no puede estar vacio/],
+      ["services:\n  - group: A", /units debe ser una lista/],
+      [
+        "services:\n  - group: A\n    units: [a]\n    user_units: []",
+        /user_units no puede estar vacio/,
+      ],
       [
         "services:\n  - group: A\n    units: [a]\ntemperatures:\n  - source: magia\n    name: CPU\n    warn: 70\n    crit: 90",
         /source debe ser "hwmon" o "smartctl"/,

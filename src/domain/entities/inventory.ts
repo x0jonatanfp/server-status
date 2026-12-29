@@ -8,6 +8,7 @@ export interface WebsiteTarget {
 export interface ServiceGroup {
   group: string;
   units: string[];
+  userUnits?: string[];
 }
 
 export interface TemperatureSensor {

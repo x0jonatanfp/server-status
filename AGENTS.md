@@ -57,7 +57,7 @@ Flow: `StatusLoop` → `collectStatus` (ports) → `renderer` → `publisher` (e
 
 - Package manager: **pnpm** (`pnpm-lock.yaml`, `pnpm-workspace.yaml`).
 - Imports with the `.ts` extension (`allowImportingTsExtensions` in `tsconfig.json`, `noEmit`). Note: in other repos of the group it is `.js`; here it is `.ts`.
-- Code and names in English. Comments and docstrings in Spanish, explaining the why (this is how the current code is written).
+- Code and names in English. No comments or docstrings in the code; tests and names carry the explanation.
 - **Version:** every commit is a version and carries its own number in `package.json`. Something new, or a piece removed, raises the second number; anything else raises the third. The commit message does not mention the version. The first number only changes on request. `.versioning.json` declares the package and the maintainer's tool writes the number before each commit: never edit it by hand. `src/infrastructure/config/version.ts` reads it from there; check that file if a change touches it.
 - Configuration: `.env` (not versioned) based on `.env.example`; `inventory.yaml` (not versioned) based on `inventory.yaml.example`. Both abort startup if they are invalid.
 
@@ -71,6 +71,7 @@ Flow: `StatusLoop` → `collectStatus` (ports) → `renderer` → `publisher` (e
 - **Presence.** Discord's custom status expires after some hours, so `refreshPresence` is called on every cycle and on (re)connection (`attachPresence`).
 - **Failed login = exit with code 1.** `connect()` destroys the client and exits so that systemd restarts the service. Do not turn this into a silent retry.
 - **fail2ban and sudo.** Queries go through `sudo -n` (`fail2ban/client.ts`). Sudoers rules with wildcards in arguments do not work on Ubuntu 26.04, so the unban goes through a helper that receives the jail and the IP on stdin. Changing this requires touching the system configuration as well, not only the code.
+- **User units.** `user_units` are queried with `systemctl --user`, which needs `XDG_RUNTIME_DIR`. A system service does not receive it, so `service-status.ts` falls back to `/run/user/<uid>`. That directory only exists without a login if the account has lingering enabled.
 - **systemd unit.** With `NoNewPrivileges` `sudo` would not work, which is why the unit does not enable it. Any hardening of the unit must first check the fail2ban command.
 - **`make deploy` copies `inventory.yaml`** from the working directory. That file is local (ignored by git): without it, the deployment has no real inventory. Do not version it.
 - **The bundle does not include `node_modules`.** It is generated with esbuild with a banner that defines `require` for CJS dependencies. If you add a dependency that needs `require` at runtime, verify the bundle with `pnpm build && pnpm start`.
