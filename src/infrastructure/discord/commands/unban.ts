@@ -16,7 +16,16 @@ export const unbanCommand: CommandDefinition = {
     ),
 
   async execute(interaction, context) {
-    if (!(await ensureRole(interaction, context))) return;
+    if (context.config.requiredRoles.length > 0) {
+      if (!(await ensureRole(interaction, context))) return;
+    } else if (!interaction.isAdministrator()) {
+      context.logger.warn("comando /unban denegado: falta el permiso Administrador");
+      await interaction.reply({
+        content: "❌ No tienes permiso para usar /unban. Necesitas el permiso Administrador de Discord.",
+        ephemeral: true,
+      });
+      return;
+    }
 
     const ip = interaction.getString("ip")?.trim() ?? "";
     if (ip === "") {

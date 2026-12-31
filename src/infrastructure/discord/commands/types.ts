@@ -21,6 +21,7 @@ export interface CommandInteraction {
   getString(name: string): string | null;
   getBoolean(name: string): boolean;
   roleNames(): string[];
+  isAdministrator(): boolean;
   reply(reply: CommandReply): Promise<void>;
 }
 

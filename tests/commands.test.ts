@@ -60,7 +60,10 @@ class FakeInteraction implements CommandInteraction {
   readonly channelId = CHANNEL;
   roles: string[] = ["ServerManager"];
 
-  constructor(private readonly options: Record<string, string | boolean> = {}) {}
+  constructor(
+    private readonly options: Record<string, string | boolean> = {},
+    private readonly administrator = false,
+  ) {}
 
   getString(name: string): string | null {
     const value = this.options[name];
@@ -73,6 +76,10 @@ class FakeInteraction implements CommandInteraction {
 
   roleNames(): string[] {
     return this.roles;
+  }
+
+  isAdministrator(): boolean {
+    return this.administrator;
   }
 
   async reply(reply: CommandReply): Promise<void> {
@@ -286,9 +293,17 @@ describe("/botstatus", () => {
 });
 
 describe("/unban", () => {
-  it("desbanea la IP y resume el resultado en una linea efimera", async () => {
-    const { context, unban } = harness();
+  it("exige permiso Administrador si no hay roles configurados", async () => {
+    const { context, unban } = harness({ requiredRoles: [] });
     const replies = await run("unban", new FakeInteraction({ ip: "203.0.113.7" }), context);
+
+    expect(replies[0]).toMatchObject({ content: expect.stringContaining("Administrador"), ephemeral: true });
+    expect(unban).not.toHaveBeenCalled();
+  });
+
+  it("desbanea la IP y resume el resultado en una linea efimera", async () => {
+    const { context, unban } = harness({ requiredRoles: [] });
+    const replies = await run("unban", new FakeInteraction({ ip: "203.0.113.7" }, true), context);
 
     expect(unban).toHaveBeenCalledWith("203.0.113.7");
     expect(replies[0]?.content).toBe("✅ 203.0.113.7 desbaneada en las 2 cárceles.");
@@ -307,7 +322,7 @@ describe("/unban", () => {
       ],
     });
 
-    const replies = await run("unban", new FakeInteraction({ ip: "203.0.113.7" }), context);
+    const replies = await run("unban", new FakeInteraction({ ip: "203.0.113.7" }, true), context);
     expect(replies[0]?.content).toBe(
       "⚠️ 203.0.113.7 desbaneada en 1/2 cárceles. Fallan: recidive.",
     );
@@ -323,7 +338,7 @@ describe("/unban", () => {
       ],
     });
 
-    const replies = await run("unban", new FakeInteraction({ ip: "203.0.113.7" }), context);
+    const replies = await run("unban", new FakeInteraction({ ip: "203.0.113.7" }, true), context);
     expect(replies[0]?.content).not.toContain("✅");
     expect(replies[0]?.content).toContain("ninguna de las 2 cárceles");
   });
@@ -332,7 +347,7 @@ describe("/unban", () => {
     const { context, unban } = harness();
     unban.mockRejectedValueOnce(new InvalidIpError("no-es-ip"));
 
-    const replies = await run("unban", new FakeInteraction({ ip: "no-es-ip" }), context);
+    const replies = await run("unban", new FakeInteraction({ ip: "no-es-ip" }, true), context);
 
     expect(replies[0]?.content).toContain("no es una IP valida");
     expect(replies[0]?.ephemeral).toBe(true);
@@ -342,23 +357,39 @@ describe("/unban", () => {
     const { context, unban } = harness();
     unban.mockRejectedValueOnce(new Error("fail2ban no responde"));
 
-    const replies = await run("unban", new FakeInteraction({ ip: "203.0.113.7" }), context);
+    const replies = await run("unban", new FakeInteraction({ ip: "203.0.113.7" }, true), context);
     expect(replies[0]?.content).toContain("fail2ban no responde");
   });
 
-  it("niega el desbaneo a quien no tiene permiso y no llama a fail2ban", async () => {
+  it("permite el desbaneo con un rol configurado sin permiso Administrador", async () => {
     const { context, unban } = harness({ requiredRoles: ["ServerManager"] });
-    const interaction = new FakeInteraction({ ip: "203.0.113.7" });
+    await run("unban", new FakeInteraction({ ip: "203.0.113.7" }), context);
+
+    expect(unban).toHaveBeenCalledWith("203.0.113.7");
+  });
+
+  it("deniega el desbaneo sin el rol configurado aunque tenga permiso Administrador", async () => {
+    const { context, unban } = harness({ requiredRoles: ["ServerManager"] });
+    const interaction = new FakeInteraction({ ip: "203.0.113.7" }, true);
     interaction.roles = [];
 
     const replies = await run("unban", interaction, context);
 
-    expect(replies[0]?.content).toContain("No tienes permiso");
+    expect(replies[0]?.content).toContain("Roles admitidos: ServerManager");
     expect(unban).not.toHaveBeenCalled();
   });
 });
 
 describe("/help-unban", () => {
+  it("responde a cualquiera y explica el permiso de /unban cuando no hay roles configurados", async () => {
+    const { context } = harness({ requiredRoles: [] });
+    const interaction = new FakeInteraction();
+    interaction.roles = [];
+    const replies = await run("help-unban", interaction, context);
+
+    expect(replies[0]?.view?.blocks.join("\n")).toContain("permiso Administrador");
+  });
+
   it("explica el desbaneo y los roles con permiso", async () => {
     const { context } = harness({ requiredRoles: ["ServerManager"] });
     const replies = await run("help-unban", new FakeInteraction(), context);

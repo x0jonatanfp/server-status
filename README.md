@@ -87,12 +87,12 @@ own. To set it up:
 
 | Command | What it does | Permissions |
 |---|---|---|
-| `/status` | Full status, as an ephemeral reply | configured role |
+| `/status` | Full status, as an ephemeral reply | configured role when set, open otherwise |
 | `/set_channel [channel]` | Sets the publishing channel and publishes now | Administrator |
 | `/update` | Forces an immediate update | Administrator |
 | `/botstatus` | Bot status: cycle, latency and last publication | Administrator |
-| `/unban <ip>` | Unbans the IP from all fail2ban jails | configured role |
-| `/help-unban` | Help for the auto-unban system | configured role |
+| `/unban <ip>` | Unbans the IP from all fail2ban jails | configured role when set, Discord Administrator permission otherwise |
+| `/help-unban` | Help for the auto-unban system | configured role when set, open otherwise |
 
 `/set_channel` makes that channel the only destination. To publish to several at
 once, the list goes in `STATUS_CHANNEL_IDS`.

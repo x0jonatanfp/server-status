@@ -4,6 +4,7 @@ import {
   Events,
   GatewayIntentBits,
   MessageFlags,
+  PermissionFlagsBits,
   type ActivityOptions,
   type ChatInputCommandInteraction,
   type Interaction,
@@ -78,6 +79,9 @@ export function toCommandInteraction(
           .filter((name) => name !== "");
       }
       return [...member.roles.cache.values()].map((role) => role.name);
+    },
+    isAdministrator() {
+      return interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) ?? false;
     },
     async reply(reply: CommandReply) {
       const ephemeral = reply.ephemeral === false ? 0 : MessageFlags.Ephemeral;

@@ -87,12 +87,12 @@ suya. Para montarlo:
 
 | Comando | Qué hace | Permisos |
 |---|---|---|
-| `/status` | Estado completo, como respuesta efímera | rol configurado |
+| `/status` | Estado completo, como respuesta efímera | rol configurado o acceso abierto si la lista está vacía |
 | `/set_channel [canal]` | Fija el canal de publicación y publica ya | Administrador |
 | `/update` | Fuerza una actualización inmediata | Administrador |
 | `/botstatus` | Estado del bot: ciclo, latencia y última publicación | Administrador |
-| `/unban <ip>` | Desbanea la IP de todas las cárceles de fail2ban | rol configurado |
-| `/help-unban` | Ayuda del sistema de autodesbaneo | rol configurado |
+| `/unban <ip>` | Desbanea la IP de todas las cárceles de fail2ban | rol configurado o permiso Administrador de Discord si la lista está vacía |
+| `/help-unban` | Ayuda del sistema de autodesbaneo | rol configurado o acceso abierto si la lista está vacía |
 
 `/set_channel` deja ese canal como el único destino. Para publicar en varios a la
 vez, la lista va en `STATUS_CHANNEL_IDS`.

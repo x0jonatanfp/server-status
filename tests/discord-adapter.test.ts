@@ -2,6 +2,8 @@ import {
   ActivityType,
   Events,
   MessageFlags,
+  PermissionFlagsBits,
+  PermissionsBitField,
   type ActivityOptions,
   type ChatInputCommandInteraction,
   type Client,
@@ -546,6 +548,18 @@ describe("toCommandInteraction", () => {
   it("lee los nombres de los roles", () => {
     const { interaction } = fakeInteraction({}, ["ServerManager", "LoCo+"]);
     expect(toCommandInteraction(interaction).roleNames()).toEqual(["ServerManager", "LoCo+"]);
+  });
+
+  it("lee el permiso Administrador de quien ejecuta la interacción", () => {
+    const { interaction } = fakeInteraction();
+    for (const [memberPermissions, allowed] of [
+      [new PermissionsBitField(PermissionFlagsBits.Administrator), true],
+      [new PermissionsBitField(PermissionFlagsBits.ManageGuild), false],
+      [null, false],
+    ] as const) {
+      const withPermissions = Object.assign(interaction, { memberPermissions });
+      expect(toCommandInteraction(withPermissions).isAdministrator()).toBe(allowed);
+    }
   });
 
   it("responde con el flag efímero y los componentes de la vista", async () => {

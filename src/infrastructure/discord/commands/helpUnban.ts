@@ -12,10 +12,10 @@ export const helpUnbanCommand: CommandDefinition = {
   async execute(interaction, context) {
     if (!(await ensureRole(interaction, context))) return;
 
-    const roles =
+    const permissions =
       context.config.requiredRoles.length > 0
-        ? context.config.requiredRoles.join(", ")
-        : "cualquiera";
+        ? `Roles con permiso: ${context.config.requiredRoles.join(", ")}.`
+        : "Para usar /unban necesitas el permiso Administrador de Discord.";
 
     const blocks = [
       [
@@ -45,7 +45,7 @@ export const helpUnbanCommand: CommandDefinition = {
       [
         "👥 **Permisos**",
         "",
-        `Roles con permiso: ${roles}.`,
+        permissions,
         "El total de IPs baneadas por cárcel está en el mensaje de estado.",
       ].join("\n"),
     ];

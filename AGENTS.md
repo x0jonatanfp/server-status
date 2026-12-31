@@ -71,6 +71,7 @@ Flow: `StatusLoop` → `collectStatus` (ports) → `renderer` → `publisher` (e
 - **Presence.** Discord's custom status expires after some hours, so `refreshPresence` is called on every cycle and on (re)connection (`attachPresence`).
 - **Failed login = exit with code 1.** `connect()` destroys the client and exits so that systemd restarts the service. Do not turn this into a silent retry.
 - **fail2ban and sudo.** Queries go through `sudo -n` (`fail2ban/client.ts`). Sudoers rules with wildcards in arguments do not work on Ubuntu 26.04, so the unban goes through a helper that receives the jail and the IP on stdin. Changing this requires touching the system configuration as well, not only the code.
+- If `REQUIRED_ROLES` is empty, the bot checks the caller's Discord Administrator permission for `/unban` and leaves `/status` and `/help-unban` open.
 - **User units.** `user_units` are queried with `systemctl --user`, which needs `XDG_RUNTIME_DIR`. A system service does not receive it, so `service-status.ts` falls back to `/run/user/<uid>`. That directory only exists without a login if the account has lingering enabled.
 - **systemd unit.** With `NoNewPrivileges` `sudo` would not work, which is why the unit does not enable it. Any hardening of the unit must first check the fail2ban command.
 - **`make deploy` copies `inventory.yaml`** from the working directory. That file is local (ignored by git): without it, the deployment has no real inventory. Do not version it.
