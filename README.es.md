@@ -25,7 +25,7 @@ servicios systemd, webs y latencias, en un solo mensaje que se edita.**
 - Muestra el estado y la latencia del propio bot, y el resumen de fail2ban.
 - Avisa de **umbrales** (CPU, memoria, disco, ping y temperatura) con cooldown:
   al log del servicio, o a un canal de Discord si defines `ALERT_CHANNEL_ID`.
-- Incluye `/unban` para desbanear una IP de todas las cárceles de fail2ban.
+- Incluye `/server-status unban` para desbanear una IP de todas las cárceles de fail2ban.
 - Dos formatos de mensaje, a elegir con `STATUS_LAYOUT` en el `.env`: `text` (por defecto,
   Components V2 de Discord) o `image`, un PNG del panel entero generado con
   [satori](https://github.com/vercel/satori) y resvg (WebAssembly) dentro del mismo mensaje
@@ -87,14 +87,13 @@ suya. Para montarlo:
 
 | Comando | Qué hace | Permisos |
 |---|---|---|
-| `/status` | Estado completo, como respuesta efímera | rol configurado o acceso abierto si la lista está vacía |
-| `/set_channel [canal]` | Fija el canal de publicación y publica ya | Administrador |
-| `/update` | Fuerza una actualización inmediata | Administrador |
-| `/botstatus` | Estado del bot: ciclo, latencia y última publicación | Administrador |
-| `/unban <ip>` | Desbanea la IP de todas las cárceles de fail2ban | rol configurado o permiso Administrador de Discord si la lista está vacía |
-| `/help-unban` | Ayuda del sistema de autodesbaneo | rol configurado o acceso abierto si la lista está vacía |
+| `/server-status status` | Estado completo, como respuesta efímera | rol configurado o acceso abierto si la lista está vacía |
+| `/server-status update` | Fuerza una actualización inmediata | permiso Administrador de Discord |
+| `/server-status channel [canal]` | Fija el canal de publicación y publica ya | permiso Administrador de Discord |
+| `/server-status bot` | Estado del bot: ciclo, latencia y última publicación | permiso Administrador de Discord |
+| `/server-status unban <ip>` | Desbanea la IP de todas las cárceles de fail2ban | rol configurado o permiso Administrador de Discord si la lista está vacía |
 
-`/set_channel` deja ese canal como el único destino. Para publicar en varios a la
+`/server-status channel` deja ese canal como el único destino. Para publicar en varios a la
 vez, la lista va en `STATUS_CHANNEL_IDS`.
 
 ## Configuración

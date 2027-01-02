@@ -1,19 +1,21 @@
-import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
+import { SlashCommandSubcommandBuilder } from "discord.js";
 
+import { ensureAdministrator } from "./access.ts";
 import type { CommandDefinition } from "./types.ts";
 
 const SNOWFLAKE = /^\d{17,20}$/;
 
 export const setChannelCommand: CommandDefinition = {
-  data: new SlashCommandBuilder()
-    .setName("set_channel")
+  data: new SlashCommandSubcommandBuilder()
+    .setName("channel")
     .setDescription("Fija el canal de publicacion del estado y crea o edita el mensaje")
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addChannelOption((option) =>
       option.setName("canal").setDescription("Canal donde publicar (por defecto, el actual)"),
     ),
 
   async execute(interaction, context) {
+    if (!(await ensureAdministrator(interaction, context))) return;
+
     const channelId = interaction.getString("canal") ?? interaction.channelId;
     if (!SNOWFLAKE.test(channelId)) {
       await interaction.reply({

@@ -25,7 +25,7 @@ systemd services, websites and latencies, in a single message that is edited.**
 - Shows the status and latency of the bot itself, and the fail2ban summary.
 - Raises alerts for **thresholds** (CPU, memory, disk, ping and temperature) with a cooldown:
   to the service log, or to a Discord channel if you define `ALERT_CHANNEL_ID`.
-- Includes `/unban` to unban an IP from all fail2ban jails.
+- Includes `/server-status unban` to unban an IP from all fail2ban jails.
 - Two message layouts, chosen with `STATUS_LAYOUT` in `.env`: `text` (default, Discord
   Components V2) or `image`, a PNG of the whole panel rendered with
   [satori](https://github.com/vercel/satori) and resvg (WebAssembly) inside the same edited
@@ -87,14 +87,13 @@ own. To set it up:
 
 | Command | What it does | Permissions |
 |---|---|---|
-| `/status` | Full status, as an ephemeral reply | configured role when set, open otherwise |
-| `/set_channel [channel]` | Sets the publishing channel and publishes now | Administrator |
-| `/update` | Forces an immediate update | Administrator |
-| `/botstatus` | Bot status: cycle, latency and last publication | Administrator |
-| `/unban <ip>` | Unbans the IP from all fail2ban jails | configured role when set, Discord Administrator permission otherwise |
-| `/help-unban` | Help for the auto-unban system | configured role when set, open otherwise |
+| `/server-status status` | Full status, as an ephemeral reply | configured role when set, open otherwise |
+| `/server-status update` | Forces an immediate update | Discord Administrator permission |
+| `/server-status channel [canal]` | Sets the publishing channel and publishes now | Discord Administrator permission |
+| `/server-status bot` | Bot status: cycle, latency and last publication | Discord Administrator permission |
+| `/server-status unban <ip>` | Unbans the IP from all fail2ban jails | configured role when set, Discord Administrator permission otherwise |
 
-`/set_channel` makes that channel the only destination. To publish to several at
+`/server-status channel` makes that channel the only destination. To publish to several at
 once, the list goes in `STATUS_CHANNEL_IDS`.
 
 ## Configuration

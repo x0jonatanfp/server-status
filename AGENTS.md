@@ -67,11 +67,12 @@ Flow: `StatusLoop` → `collectStatus` (ports) → `renderer` → `publisher` (e
 - **resvg as WebAssembly.** `@resvg/resvg-wasm`, not `@resvg/resvg-js`: a native binary would not fit the bundle without `node_modules`. `pnpm build` copies `index_bg.wasm` next to `dist/index.js`. The banner renames `createRequire` because the bundle already declares it.
 - **Image branding is configuration.** Title, logo, fonts and theme live in `display.image` of the inventory; the code ships a neutral theme. satori needs TTF/OTF fonts (no woff2).
 
-- **Edit, not resend.** A single message per channel that is edited on every cycle, so reactions and threads are not lost. If `STATUS_CHANNEL_IDS` changes or `/set_channel` is used, the id is persisted in the state (`store.getStatusChannelId()`) and takes precedence over `.env`.
+- **Edit, not resend.** A single message per channel that is edited on every cycle, so reactions and threads are not lost. If `STATUS_CHANNEL_IDS` changes or `/server-status channel` is used, the id is persisted in the state (`store.getStatusChannelId()`) and takes precedence over `.env`.
 - **Presence.** Discord's custom status expires after some hours, so `refreshPresence` is called on every cycle and on (re)connection (`attachPresence`).
 - **Failed login = exit with code 1.** `connect()` destroys the client and exits so that systemd restarts the service. Do not turn this into a silent retry.
 - **fail2ban and sudo.** Queries go through `sudo -n` (`fail2ban/client.ts`). Sudoers rules with wildcards in arguments do not work on Ubuntu 26.04, so the unban goes through a helper that receives the jail and the IP on stdin. Changing this requires touching the system configuration as well, not only the code.
-- If `REQUIRED_ROLES` is empty, the bot checks the caller's Discord Administrator permission for `/unban` and leaves `/status` and `/help-unban` open.
+- If `REQUIRED_ROLES` is empty, the bot checks the caller's Discord Administrator permission for `/server-status unban` and leaves `/server-status status` open.
+- **One slash command.** Everything hangs from `/server-status`. Discord applies default permissions to the whole command, never to a subcommand, so `update`, `channel` and `bot` check the Administrator permission in the code (`ensureAdministrator`).
 - **User units.** `user_units` are queried with `systemctl --user`, which needs `XDG_RUNTIME_DIR`. A system service does not receive it, so `service-status.ts` falls back to `/run/user/<uid>`. That directory only exists without a login if the account has lingering enabled.
 - **systemd unit.** With `NoNewPrivileges` `sudo` would not work, which is why the unit does not enable it. Any hardening of the unit must first check the fail2ban command.
 - **`make deploy` copies `inventory.yaml`** from the working directory. That file is local (ignored by git): without it, the deployment has no real inventory. Do not version it.

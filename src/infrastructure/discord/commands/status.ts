@@ -1,10 +1,10 @@
-import { SlashCommandBuilder } from "discord.js";
+import { SlashCommandSubcommandBuilder } from "discord.js";
 
 import { ensureRole } from "./access.ts";
 import type { CommandDefinition } from "./types.ts";
 
 export const statusCommand: CommandDefinition = {
-  data: new SlashCommandBuilder()
+  data: new SlashCommandSubcommandBuilder()
     .setName("status")
     .setDescription("Muestra el estado completo del sistema (solo para ti por defecto)")
     .addBooleanOption((option) =>

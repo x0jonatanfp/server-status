@@ -16,7 +16,7 @@ import type { BotStatus } from "../../domain/entities/status-snapshot.ts";
 import type { BotStatusPort } from "../../domain/ports/bot-status.ts";
 import type { LoggerPort } from "../../domain/ports/logger.ts";
 import type { ActivityConfig, ActivityTypeName, AppConfig } from "../config/env.ts";
-import { commandPayloads, findCommand, type CommandContext } from "./commands/index.ts";
+import { findSubcommand, ROOT_COMMAND, rootPayload, type CommandContext } from "./commands/index.ts";
 import type { CommandInteraction, CommandReply } from "./commands/types.ts";
 import { toComponents } from "./status-view.ts";
 
@@ -129,9 +129,14 @@ export async function handleInteraction(
 ): Promise<void> {
   if (!interaction.isChatInputCommand()) return;
 
-  const command = findCommand(interaction.commandName);
+  const subcommandName = interaction.options.getSubcommand(false);
+  const fullName = [interaction.commandName, subcommandName].filter(Boolean).join(" ");
+  const command =
+    interaction.commandName === ROOT_COMMAND && subcommandName !== null
+      ? findSubcommand(subcommandName)
+      : undefined;
   if (!command) {
-    logger.warn(`comando desconocido: ${interaction.commandName}`);
+    logger.warn(`comando desconocido: ${fullName}`);
     return;
   }
 
@@ -139,7 +144,7 @@ export async function handleInteraction(
     await command.execute(toCommandInteraction(interaction), context);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    logger.error(`/${interaction.commandName} ha fallado: ${message}`);
+    logger.error(`/${fullName} ha fallado: ${message}`);
     const payload: InteractionReplyOptions = {
       content: `❌ El comando ha fallado: ${message}`,
       flags: MessageFlags.Ephemeral,
@@ -158,18 +163,17 @@ export async function registerCommands(
   guildId: string | null,
   logger: Pick<LoggerPort, "info" | "warn">,
 ): Promise<void> {
-  const payloads = commandPayloads();
+  const payloads = [rootPayload()];
   if (guildId !== null) {
     await client.application.commands.set(payloads, guildId);
-    logger.info(`registrados ${payloads.length} comandos en el guild ${guildId}`);
+    logger.info(`registrado /${ROOT_COMMAND} en el guild ${guildId}`);
     return;
   }
   await client.application.commands.set(payloads);
   logger.warn(
-    `GUILD_ID no configurado: ${payloads.length} comandos registrados globalmente (pueden tardar en aparecer)`,
+    `GUILD_ID no configurado: /${ROOT_COMMAND} registrado globalmente (puede tardar en aparecer)`,
   );
 }
-
 
 export interface ShutdownOptions {
   stopLoop: () => Promise<void>;

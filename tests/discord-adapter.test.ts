@@ -22,6 +22,7 @@ import {
   connect,
   createBotStatusPort,
   createShutdown,
+  handleInteraction,
   registerCommands,
   SHUTDOWN_TIMEOUT_MS,
   toCommandInteraction,
@@ -34,6 +35,7 @@ import {
   type ChannelResolver,
   type StatusChannel,
 } from "../src/infrastructure/discord/publisher.ts";
+import type { CommandContext } from "../src/infrastructure/discord/commands/index.ts";
 
 function logger() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
@@ -488,7 +490,7 @@ describe("registerCommands", () => {
 
     expect(set).toHaveBeenCalledOnce();
     expect(set.mock.calls[0]?.[1]).toBe("111111111111111111");
-    expect(set.mock.calls[0]?.[0]).toHaveLength(6);
+    expect(set.mock.calls[0]?.[0]).toMatchObject([{ name: "server-status" }]);
   });
 
   it("cae a global y lo avisa si no hay GUILD_ID", async () => {
@@ -498,6 +500,53 @@ describe("registerCommands", () => {
     await registerCommands(client as never, null, log);
 
     expect(set.mock.calls[0]?.[1]).toBeUndefined();
+    expect(log.warn).toHaveBeenCalledOnce();
+  });
+});
+
+describe("handleInteraction", () => {
+  function chatInput(commandName: string, subcommand: string | null) {
+    const reply = vi.fn(async (_payload?: unknown) => undefined);
+    const interaction = {
+      commandName,
+      replied: false,
+      deferred: false,
+      memberPermissions: new PermissionsBitField(PermissionFlagsBits.Administrator),
+      isChatInputCommand: () => true,
+      options: { getSubcommand: () => subcommand },
+      reply,
+    };
+    return { interaction: interaction as unknown as ChatInputCommandInteraction, reply };
+  }
+
+  it("ejecuta el subcomando y avisa a quien lo pide si falla", async () => {
+    const log = logger();
+    const runOnce = vi.fn(async () => {
+      throw new Error("sin datos");
+    });
+    const context = { scheduler: { runOnce } } as unknown as CommandContext;
+    const { interaction, reply } = chatInput("server-status", "update");
+
+    await handleInteraction(interaction, context, log);
+
+    expect(runOnce).toHaveBeenCalledOnce();
+    expect(log.error).toHaveBeenCalledWith("/server-status update ha fallado: sin datos");
+    expect(reply).toHaveBeenCalledWith(
+      expect.objectContaining({ content: expect.stringContaining("sin datos") }),
+    );
+  });
+
+  it.each([
+    ["update", null],
+    ["otro-bot", "update"],
+    ["server-status", "inexistente"],
+  ])("ignora /%s %s y lo registra", async (commandName, subcommand) => {
+    const log = logger();
+    const { interaction, reply } = chatInput(commandName, subcommand);
+
+    await handleInteraction(interaction, {} as CommandContext, log);
+
+    expect(reply).not.toHaveBeenCalled();
     expect(log.warn).toHaveBeenCalledOnce();
   });
 });

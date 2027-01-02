@@ -1,15 +1,17 @@
-import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
+import { SlashCommandSubcommandBuilder } from "discord.js";
 
 import { formatClock, formatMilliseconds } from "../../../domain/services/format.ts";
+import { ensureAdministrator } from "./access.ts";
 import type { CommandDefinition } from "./types.ts";
 
 export const updateCommand: CommandDefinition = {
-  data: new SlashCommandBuilder()
+  data: new SlashCommandSubcommandBuilder()
     .setName("update")
-    .setDescription("Fuerza una actualizacion inmediata del mensaje de estado")
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+    .setDescription("Fuerza una actualizacion inmediata del mensaje de estado"),
 
   async execute(interaction, context) {
+    if (!(await ensureAdministrator(interaction, context))) return;
+
     const result = await context.scheduler.runOnce("manual");
 
     if (result.error !== null) {

@@ -47,7 +47,6 @@ export interface DisplayColors {
   ok: string;
   warning: string;
   critical: string;
-  info: string;
 }
 
 export interface ImageFonts {

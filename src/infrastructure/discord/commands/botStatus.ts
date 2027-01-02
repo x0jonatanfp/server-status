@@ -1,4 +1,4 @@
-import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
+import { SlashCommandSubcommandBuilder } from "discord.js";
 
 import {
   formatAgo,
@@ -7,15 +7,17 @@ import {
   formatMilliseconds,
   formatUptime,
 } from "../../../domain/services/format.ts";
+import { ensureAdministrator } from "./access.ts";
 import type { CommandDefinition } from "./types.ts";
 
 export const botStatusCommand: CommandDefinition = {
-  data: new SlashCommandBuilder()
-    .setName("botstatus")
-    .setDescription("Estado del bot: bucle, latencia y ultima publicacion")
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  data: new SlashCommandSubcommandBuilder()
+    .setName("bot")
+    .setDescription("Estado del bot: bucle, latencia y ultima publicacion"),
 
   async execute(interaction, context) {
+    if (!(await ensureAdministrator(interaction, context))) return;
+
     const now = Date.now();
     const last = context.scheduler.lastRun;
     const lines = [`🤖 ${context.config.botDisplayName} v${context.version}`];

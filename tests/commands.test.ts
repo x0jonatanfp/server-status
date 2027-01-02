@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { PermissionFlagsBits } from "discord.js";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { StatusLoop } from "../src/application/publish-status.ts";
@@ -12,7 +11,7 @@ import type { StatusView } from "../src/domain/entities/status-view.ts";
 import type { StatusPublisherPort } from "../src/domain/ports/status-publisher.ts";
 import { parseAppConfig } from "../src/infrastructure/config/env.ts";
 import { parseInventory } from "../src/infrastructure/config/inventory.ts";
-import { commandNames, commands, findCommand } from "../src/infrastructure/discord/commands/index.ts";
+import { findSubcommand, rootPayload } from "../src/infrastructure/discord/commands/index.ts";
 import type {
   CommandContext,
   CommandInteraction,
@@ -161,47 +160,52 @@ async function run(
   interaction: FakeInteraction,
   context: CommandContext,
 ): Promise<CommandReply[]> {
-  const command = findCommand(name);
+  const command = findSubcommand(name);
   if (!command) throw new Error(`no existe el comando ${name}`);
   await command.execute(interaction, context);
   return interaction.replies;
 }
 
 describe("registro de comandos", () => {
-  it("registra exactamente los seis comandos del plan", () => {
-    expect(commandNames).toEqual([
-      "status",
-      "set_channel",
-      "update",
-      "botstatus",
-      "unban",
-      "help-unban",
+  it("todo cuelga de /server-status, abierto para que cada subcomando compruebe su permiso", () => {
+    const payload = rootPayload();
+
+    expect(payload.name).toBe("server-status");
+    expect(payload.default_member_permissions).toBeUndefined();
+    expect(payload.options?.map((option) => [option.name, option.type])).toEqual([
+      ["status", 1],
+      ["update", 1],
+      ["channel", 1],
+      ["bot", 1],
+      ["unban", 1],
     ]);
-    expect(new Set(commandNames).size).toBe(commandNames.length);
   });
 
-  it("todos tienen descripcion y los de administracion piden Administrator", () => {
-    for (const command of commands) {
-      const json = command.data.toJSON();
-      expect(json.description.length).toBeGreaterThan(0);
-      if (["set_channel", "update", "botstatus"].includes(json.name)) {
-        expect(json.default_member_permissions).toBe(String(PermissionFlagsBits.Administrator));
-      } else {
-        expect(json.default_member_permissions).toBeUndefined();
-      }
-    }
-  });
-
-  it("/unban exige la IP y /set_channel acepta un canal opcional", () => {
-    const unban = findCommand("unban")?.data.toJSON();
+  it("unban exige la IP y channel acepta un canal opcional", () => {
+    const unban = findSubcommand("unban")?.data.toJSON();
     expect(unban?.options?.[0]).toMatchObject({ name: "ip", required: true, type: 3 });
 
-    const setChannel = findCommand("set_channel")?.data.toJSON();
-    expect(setChannel?.options?.[0]).toMatchObject({ name: "canal", type: 7 });
+    const channel = findSubcommand("channel")?.data.toJSON();
+    expect(channel?.options?.[0]).toMatchObject({ name: "canal", type: 7 });
   });
 });
 
-describe("/status", () => {
+describe("subcomandos de administracion", () => {
+  it.each(["update", "channel", "bot"])("%s no hace nada sin permiso Administrador", async (name) => {
+    const { context, publisher, store } = harness();
+    const replies = await run(name, new FakeInteraction(), context);
+
+    expect(replies).toHaveLength(1);
+    expect(replies[0]).toMatchObject({
+      content: expect.stringContaining("Administrador"),
+      ephemeral: true,
+    });
+    expect(publisher.runs).toBe(0);
+    expect(await store.getStatusChannelId()).toBeNull();
+  });
+});
+
+describe("/server-status status", () => {
   it("responde en privado con la vista renderizada", async () => {
     const replies = await run("status", new FakeInteraction(), harness().context);
 
@@ -227,10 +231,10 @@ describe("/status", () => {
   });
 });
 
-describe("/set_channel", () => {
+describe("/server-status channel", () => {
   it("fija el canal, lo persiste y publica el mensaje", async () => {
     const { context, publisher, store } = harness();
-    const replies = await run("set_channel", new FakeInteraction({ canal: CHANNEL }), context);
+    const replies = await run("channel", new FakeInteraction({ canal: CHANNEL }, true), context);
 
     expect(replies[0]?.content).toContain(`<#${CHANNEL}>`);
     expect(context.scheduler.channelId).toBe(CHANNEL);
@@ -240,18 +244,18 @@ describe("/set_channel", () => {
 
   it("usa el canal actual si no se indica ninguno y rechaza un id invalido", async () => {
     const { context } = harness();
-    const current = await run("set_channel", new FakeInteraction(), context);
+    const current = await run("channel", new FakeInteraction({}, true), context);
     expect(current[0]?.content).toContain(`<#${CHANNEL}>`);
 
-    const invalid = await run("set_channel", new FakeInteraction({ canal: "no-soy-un-id" }), context);
+    const invalid = await run("channel", new FakeInteraction({ canal: "no-soy-un-id" }, true), context);
     expect(invalid[0]?.content).toContain("no es un id de canal valido");
   });
 });
 
-describe("/update", () => {
+describe("/server-status update", () => {
   it("fuerza un ciclo y lo informa", async () => {
     const { context, publisher } = harness();
-    const replies = await run("update", new FakeInteraction(), context);
+    const replies = await run("update", new FakeInteraction({}, true), context);
 
     expect(publisher.runs).toBe(1);
     expect(replies[0]?.content).toContain("mensaje creado");
@@ -271,16 +275,16 @@ describe("/update", () => {
       logger: logger(),
     });
 
-    const replies = await run("update", new FakeInteraction(), { ...context, scheduler: failing });
+    const replies = await run("update", new FakeInteraction({}, true), { ...context, scheduler: failing });
     expect(replies[0]?.content).toContain("sin datos");
   });
 });
 
-describe("/botstatus", () => {
+describe("/server-status bot", () => {
   it("informa del bucle, la latencia y la ultima publicacion", async () => {
     const { context } = harness();
     await context.scheduler.runOnce("manual");
-    const replies = await run("botstatus", new FakeInteraction(), context);
+    const replies = await run("bot", new FakeInteraction({}, true), context);
 
     const content = replies[0]?.content ?? "";
     expect(content).toContain(context.config.botDisplayName);
@@ -292,7 +296,7 @@ describe("/botstatus", () => {
   });
 });
 
-describe("/unban", () => {
+describe("/server-status unban", () => {
   it("exige permiso Administrador si no hay roles configurados", async () => {
     const { context, unban } = harness({ requiredRoles: [] });
     const replies = await run("unban", new FakeInteraction({ ip: "203.0.113.7" }), context);
@@ -377,28 +381,5 @@ describe("/unban", () => {
 
     expect(replies[0]?.content).toContain("Roles admitidos: ServerManager");
     expect(unban).not.toHaveBeenCalled();
-  });
-});
-
-describe("/help-unban", () => {
-  it("responde a cualquiera y explica el permiso de /unban cuando no hay roles configurados", async () => {
-    const { context } = harness({ requiredRoles: [] });
-    const interaction = new FakeInteraction();
-    interaction.roles = [];
-    const replies = await run("help-unban", interaction, context);
-
-    expect(replies[0]?.view?.blocks.join("\n")).toContain("permiso Administrador");
-  });
-
-  it("explica el desbaneo y los roles con permiso", async () => {
-    const { context } = harness({ requiredRoles: ["ServerManager"] });
-    const replies = await run("help-unban", new FakeInteraction(), context);
-
-    const text = replies[0]?.view?.blocks.join("\n") ?? "";
-    expect(text).toContain("/unban <ip>");
-    expect(text).toContain("ServerManager");
-    expect(replies[0]?.view?.level).toBe("ok");
-    expect(replies[0]?.view?.accentColor).toBe(0xa159ff);
-    expect(replies[0]?.ephemeral).toBe(false);
   });
 });

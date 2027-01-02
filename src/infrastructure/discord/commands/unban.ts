@@ -1,14 +1,14 @@
-import { SlashCommandBuilder } from "discord.js";
+import { SlashCommandSubcommandBuilder } from "discord.js";
 
 import { InvalidIpError } from "../../fail2ban/client.ts";
 import type { Fail2banUnbanResult } from "../../../domain/entities/fail2ban-status.ts";
-import { ensureRole } from "./access.ts";
+import { ensureAdministrator, ensureRole } from "./access.ts";
 import type { CommandDefinition } from "./types.ts";
 
 export const UNBAN_RESULT_TTL_MS = 8000;
 
 export const unbanCommand: CommandDefinition = {
-  data: new SlashCommandBuilder()
+  data: new SlashCommandSubcommandBuilder()
     .setName("unban")
     .setDescription("Desbanea una IP de todas las carceles de fail2ban")
     .addStringOption((option) =>
@@ -16,16 +16,8 @@ export const unbanCommand: CommandDefinition = {
     ),
 
   async execute(interaction, context) {
-    if (context.config.requiredRoles.length > 0) {
-      if (!(await ensureRole(interaction, context))) return;
-    } else if (!interaction.isAdministrator()) {
-      context.logger.warn("comando /unban denegado: falta el permiso Administrador");
-      await interaction.reply({
-        content: "❌ No tienes permiso para usar /unban. Necesitas el permiso Administrador de Discord.",
-        ephemeral: true,
-      });
-      return;
-    }
+    const ensureAccess = context.config.requiredRoles.length > 0 ? ensureRole : ensureAdministrator;
+    if (!(await ensureAccess(interaction, context))) return;
 
     const ip = interaction.getString("ip")?.trim() ?? "";
     if (ip === "") {
@@ -46,7 +38,7 @@ export const unbanCommand: CommandDefinition = {
         return;
       }
       const message = error instanceof Error ? error.message : String(error);
-      context.logger.error(`/unban ${ip} falló: ${message}`);
+      context.logger.error(`desbaneo de ${ip} falló: ${message}`);
       await interaction.reply({
         content: `❌ No se pudo desbanear ${ip}: ${message}`,
         ephemeral: true,

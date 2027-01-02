@@ -1,4 +1,4 @@
-import type { SharedSlashCommand } from "discord.js";
+import type { SlashCommandSubcommandBuilder } from "discord.js";
 
 import type { StatusSnapshot } from "../../../domain/entities/status-snapshot.ts";
 import type { StatusView } from "../../../domain/entities/status-view.ts";
@@ -40,6 +40,6 @@ export interface CommandContext {
 }
 
 export interface CommandDefinition {
-  data: SharedSlashCommand;
+  data: SlashCommandSubcommandBuilder;
   execute(interaction: CommandInteraction, context: CommandContext): Promise<void>;
 }

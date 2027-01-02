@@ -68,7 +68,7 @@ describe("JsonStateStore", () => {
     expect(log.warn).toHaveBeenCalledOnce();
   });
 
-  it("persiste el canal fijado con /set_channel y sigue leyendo estados antiguos", async () => {
+  it("persiste el canal fijado con /server-status channel y sigue leyendo estados antiguos", async () => {
     const path = tmpStatePath();
     const store = new JsonStateStore({ path, logger: logger() });
     await store.setStatusChannelId("111111111111111111");

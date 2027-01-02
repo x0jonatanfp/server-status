@@ -101,8 +101,6 @@ display:
     ok: "#00FF41"
     warning: "#FFAA00"
     critical: "#FF0040"
-    # Acento de los mensajes de ayuda (/help-unban), que no tienen nivel.
-    info: "#A159FF"
   # Panel en imagen. Solo se lee y se valida con STATUS_LAYOUT=image; con el
   # formato de texto se ignora. Las rutas relativas se resuelven contra este
   # fichero y los ficheros tienen que existir al arrancar.
